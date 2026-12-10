@@ -1,0 +1,1592 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui">
+
+		<meta name="description" content="The matrix multiplication exponent is 9/4: the upper bound via polynomial multiplication, the outline of the lower bound, and what has been verified. Algorithm Engineering, NUP, 2026.">
+		<meta name="author" content="Alex Avdiushenko" />
+		<meta name="keywords" content="matrix multiplication, exponent omega, 9/4, tensor rank, Karatsuba, algorithm engineering">
+
+		<title>The Matrix Multiplication Exponent Is 9/4 | Algorithm Engineering</title>
+
+		<link rel="stylesheet" href="../dist/reset.css">
+		<link rel="stylesheet" href="../dist/reveal.css">
+		<link rel="stylesheet" href="../dist/theme/white.css">
+
+		<style>
+			:root {
+				--ink: #0f172a;
+				--ink2: #334155;
+				--muted: #64748b;
+				--line: #e2e8f0;
+				--soft: #f8fafc;
+				--x: #2e7d32;
+				--y: #e65100;
+				--z: #00897b;
+				--blue: #1565c0;
+				--accent: #7c3aed;
+				--red: #c62828;
+				--amber: #b45309;
+			}
+
+			.reveal {
+				font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+				font-size: 30px;
+				color: var(--ink);
+			}
+			.reveal .slides section { text-align: left; }
+			.reveal h1, .reveal h2, .reveal h3 {
+				font-family: inherit;
+				text-transform: none;
+				letter-spacing: -0.02em;
+				color: var(--ink);
+				font-weight: 750;
+				line-height: 1.15;
+			}
+			.reveal h1 { font-size: 2.05em; margin-bottom: .35em; }
+			.reveal h2 { font-size: 1.42em; margin: 0 0 .5em; }
+			.reveal h3 { font-size: 1em; margin: 0 0 .35em; }
+			.reveal p { margin: .4em 0; line-height: 1.38; }
+			.reveal ul, .reveal ol { display: block; margin-left: 1.1em; }
+			.reveal li { margin: .3em 0; line-height: 1.34; }
+			.reveal a { color: var(--accent); }
+			.reveal .katex-display { margin: .4em 0; }
+			.reveal .katex { font-size: 1.05em; }
+			.reveal code { font-size: .9em; background: #f1f5f9; padding: 0 .25em; border-radius: 4px; }
+
+			.kicker { font-size: .5em; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; color: var(--accent); margin-bottom: .5em; }
+			.lead { font-size: .92em; color: var(--ink2); }
+			.muted { color: var(--muted); }
+			.small { font-size: .8em; }
+			.tiny { font-size: .6em; }
+			.punch { font-weight: 650; color: var(--accent); }
+			.accent { color: var(--accent); }
+			.center { text-align: center !important; }
+
+			.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center; }
+			.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: stretch; }
+			.g64 { grid-template-columns: 6fr 4fr; }
+			.g46 { grid-template-columns: 4fr 6fr; }
+			.g55 { grid-template-columns: 5.4fr 4.6fr; }
+			.g45 { grid-template-columns: 4.4fr 5.6fr; }
+			.top { align-items: start; }
+
+			.box { background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; font-size: .78em; line-height: 1.42; }
+			.box > b:first-child, .box > .num + b, .box > .head { display: block; margin-bottom: .35em; color: var(--ink); font-size: 1.05em; }
+			.box.l-x { border-left: 5px solid var(--x); }
+			.box.l-y { border-left: 5px solid var(--y); }
+			.box.l-z { border-left: 5px solid var(--z); }
+			.box.l-acc { border-left: 5px solid var(--accent); }
+			.box.l-red { border-left: 5px solid var(--red); }
+			.box.l-amber { border-left: 5px solid var(--amber); }
+			.stack > * + * { margin-top: 14px; }
+
+			.num { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: .9em; margin-bottom: .45em; }
+			.huge { font-size: 2.5em; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+			.big { font-size: 1.9em; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+			.chip { display: inline-block; padding: .28em .75em; border-radius: 999px; background: #f1f5f9; border: 1px solid var(--line); font-size: .66em; margin: .22em .28em .22em 0; }
+			.chip a { text-decoration: none; }
+			.hint { position: absolute; right: 0; bottom: -10px; font-size: .5em; color: var(--muted); }
+
+			/* section dividers */
+			.divider .div-num { font-size: 6em; font-weight: 800; color: var(--accent); opacity: .16; line-height: .85; }
+			.divider h2 { font-size: 1.9em; margin-top: -.2em; }
+			.divider p { font-size: .95em; color: var(--ink2); }
+
+			/* generic animations */
+			@keyframes pop { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: none; } }
+			@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+			@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+			@keyframes strike { to { transform: scaleX(1); } }
+			@keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: .55; } }
+			@keyframes glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(124,58,237,0)); } 50% { filter: drop-shadow(0 0 14px rgba(124,58,237,.55)); } }
+			.reveal .pop, .reveal .rise, .reveal .fade { opacity: 0; }
+			.present .pop { animation: pop .5s cubic-bezier(.3,1.5,.6,1) both; animation-delay: calc(var(--d, 0) * 1ms); }
+			.present .rise { animation: rise .6s ease both; animation-delay: calc(var(--d, 0) * 1ms); }
+			.present .fade { animation: fadein .6s ease both; animation-delay: calc(var(--d, 0) * 1ms); }
+			svg .pop, svg .fragment { transform-box: fill-box; transform-origin: center; }
+			.draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); transition: stroke-dashoffset 1.3s cubic-bezier(.45,0,.2,1); }
+			.draw.visible, .draw.on { stroke-dashoffset: 0; }
+			.reveal .fragment.custom.step { display: none; }
+
+			/* svg text */
+			svg text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: var(--ink); }
+			svg .ax { font-size: 15px; fill: var(--muted); }
+			svg .lab { font-size: 15px; fill: var(--ink2); }
+			svg .grid { stroke: #e9eef5; stroke-width: 1; }
+			svg .sep { stroke: #94a3b8; stroke-dasharray: 4 5; }
+			svg .up { stroke: var(--z); stroke-width: 3; fill: none; }
+			svg .lo { stroke: var(--y); stroke-width: 3; fill: none; }
+			svg .serif { font-family: "Times New Roman", Georgia, serif; font-style: italic; }
+
+			/* title */
+			.title-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 30px; align-items: center; }
+			.mm-demo { display: flex; align-items: center; justify-content: center; gap: 12px; }
+			.mm-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+			.mm-g { display: grid; grid-template-columns: repeat(4, 24px); gap: 4px; }
+			.mm-g .c { width: 24px; height: 24px; border-radius: 6px; background: #eef2f7; transition: background .25s, transform .25s; }
+			.gA .c.hl { background: var(--x); }
+			.gB .c.hl { background: var(--y); }
+			.gC .c.done { background: #80cbc4; }
+			.gC .c.cur { background: var(--z); transform: scale(1.18); }
+			.mm-l { font: italic 600 20px "Times New Roman", Georgia, serif; color: var(--muted); }
+			.mm-op { font-size: 26px; color: var(--muted); margin-bottom: 30px; }
+			.byline { font-size: .6em; color: var(--muted); margin-top: 1.4em !important; }
+			.byline a { text-decoration: none; }
+
+			/* strike-through counters */
+			.swap { font-size: 2.3em; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+			.swap .old { position: relative; color: var(--muted); }
+			.swap .old::after { content: ""; position: absolute; left: -8%; right: -8%; top: 52%; height: 6px; border-radius: 3px; background: var(--red); transform: scaleX(0); transform-origin: left; }
+			.present .swap .old::after { animation: strike .45s .7s forwards; }
+			.swap .new { color: var(--z); display: inline-block; opacity: 0; }
+			.present .swap .new { animation: pop .5s 1.15s cubic-bezier(.3,1.5,.6,1) both; }
+			.swap .arr { color: var(--muted); font-weight: 400; }
+
+			/* omega line */
+			svg .ol-lab { font-size: 22px; font-weight: 650; fill: var(--z); }
+			.ol-hist { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: .2em; }
+			.olh { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 8px; text-align: center; line-height: 1.25; background: #fff;
+				opacity: 0; transform: translateY(10px); transition: opacity .45s, transform .45s, border-color .3s, background .3s; }
+			.olh.on { opacity: 1; transform: none; }
+			.olh.cur { border-color: var(--z); background: rgba(0, 137, 123, .08); }
+			.olh b { display: block; font-size: .7em; color: var(--ink); }
+			.olh span { display: block; font-size: .5em; color: var(--ink2); min-height: 2.5em; }
+			.olh i { display: block; font-style: normal; font-size: .56em; font-weight: 650; color: var(--z); font-variant-numeric: tabular-nums; }
+			svg .ol-conj { opacity: 0; transition: opacity .5s; }
+			.s8 svg .ol-conj { opacity: 1; }
+			svg .ol-conj circle { transform-box: fill-box; transform-origin: center; animation: pulse 1.6s ease-in-out infinite; }
+			svg .ol-conj-t { font-size: 17px; fill: var(--accent); font-weight: 650; }
+
+			/* timeline */
+			svg .badge { font-size: 40px; font-weight: 800; fill: var(--accent); }
+			.present svg .badge.visible { animation: glow 2.2s ease-in-out infinite; }
+			svg .dot-up { fill: var(--z); stroke: #fff; stroke-width: 2; }
+			svg .dot-lo { fill: var(--y); stroke: #fff; stroke-width: 2; }
+
+			/* bars */
+			.bars { position: relative; margin-top: .5em; }
+			.bar-row { display: grid; grid-template-columns: 430px 1fr 100px; align-items: center; gap: 16px; margin: 9px 0; font-size: .7em; }
+			.bar-row .v { font-weight: 700; font-variant-numeric: tabular-nums; }
+			.bar-track { position: relative; height: 26px; background: #f1f5f9; border-radius: 6px; }
+			.bar-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--w) * 100%); background: var(--c, var(--z)); border-radius: 6px; transform: scaleX(0); transform-origin: left; transition: transform 1s cubic-bezier(.3,0,.2,1); transition-delay: calc(var(--d, 0) * 1ms); }
+			.present .bars:not(.fragment) .bar-fill, .present .bars.fragment.visible .bar-fill { transform: scaleX(1); }
+			.tgt { position: absolute; top: -7px; bottom: -7px; left: calc(var(--w) * 100%); border-left: 3px dashed var(--y); opacity: 0; transition: opacity .5s; }
+			.s1 .tgt { opacity: 1; }
+			.tgt-lab { position: absolute; top: -34px; transform: translateX(-50%); font-size: .55em; color: var(--y); font-weight: 700; white-space: nowrap; }
+
+			/* flow */
+			.flow { display: flex; align-items: center; justify-content: center; gap: 18px; margin: .4em 0 .2em; }
+			.flow .node { background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 16px 22px; text-align: center; min-width: 210px; font-size: .9em; }
+			.flow .node small { display: block; font-size: .62em; color: var(--muted); margin-top: 4px; }
+			.flow .node.t { border-color: var(--z); }
+			.flow .node.m { border-color: var(--accent); }
+			.flow .via { text-align: center; font-size: .7em; color: var(--muted); }
+			.flow .via .arrow { font-size: 2em; color: var(--accent); line-height: 1; }
+
+			/* karatsuba */
+			.kgrid { position: relative; display: grid; grid-template-columns: 70px 160px 160px; grid-template-rows: 52px 120px 120px; gap: 10px; justify-content: center; }
+			.kh { display: grid; place-items: center; font-size: 1em; }
+			.kc { position: relative; display: grid; place-items: center; border-radius: 14px; background: #fff; border: 2px solid var(--line); transition: background .5s, border-color .5s, opacity .5s; font-size: 1.05em; }
+			.kc .tag { position: absolute; top: 6px; right: 10px; font-size: .5em; font-weight: 750; opacity: 0; transition: opacity .4s; }
+			.kgrid > :nth-child(1) { grid-area: 1 / 1; } .kgrid > :nth-child(2) { grid-area: 1 / 2; } .kgrid > :nth-child(3) { grid-area: 1 / 3; }
+			.kgrid > :nth-child(4) { grid-area: 2 / 1; } .kc00 { grid-area: 2 / 2; } .kc01 { grid-area: 2 / 3; }
+			.kgrid > :nth-child(7) { grid-area: 3 / 1; } .kc10 { grid-area: 3 / 2; } .kc11 { grid-area: 3 / 3; }
+			.kframe { position: relative; grid-area: 2 / 2 / 4 / 4; border: 3px dashed var(--blue); border-radius: 18px; margin: -7px; opacity: 0; transition: opacity .5s; pointer-events: none; }
+			.kframe span { position: absolute; bottom: -34px; right: 6px; font-size: .55em; font-weight: 750; color: var(--blue); }
+			.s1 .kc00, .s2 .kc11 { border-color: var(--x); background: #e8f5e9; }
+			.s1 .kc00 .t1, .s2 .kc11 .t2 { opacity: 1; color: var(--x); }
+			.s3 .kframe { opacity: 1; }
+			.s3 .kc { background: #e3f2fd; }
+			.s4 .kc00, .s4 .kc11 { opacity: .22; }
+			.s4 .kc01, .s4 .kc10 { border-color: var(--z); background: #e0f2f1; }
+			.s4 .kc01 .t3, .s4 .kc10 .t3 { opacity: 1; color: var(--z); }
+
+			/* C(a,b) grid */
+			.cgrid { display: grid; grid-template-columns: 56px repeat(4, 76px); grid-auto-rows: 66px; gap: 7px; justify-content: center; }
+			.cg-h { display: grid; place-items: center; }
+			.cg-c { display: grid; place-items: center; border-radius: 12px; background: hsl(174 55% calc(95% - var(--k) * 6%)); border: 1.5px solid hsl(174 45% calc(85% - var(--k) * 6%)); }
+			.cap { text-align: center; font-size: .62em; color: var(--muted); margin-top: .5em; }
+
+			/* triangle */
+			svg .tri-node { stroke: #fff; stroke-width: 3; }
+			svg .tri-edge { stroke-width: 5; stroke-linecap: round; }
+			svg .tri-lab { font-size: 30px; font-weight: 700; }
+			svg .tri-name { font-size: 34px; fill: #fff; font-weight: 700; }
+
+			/* gamma */
+			.gm { margin-top: .3em; }
+			.gm-row { display: flex; align-items: center; gap: 22px; font-size: .8em; }
+			.gm-row input[type=range] { flex: 1; accent-color: var(--accent); height: 28px; }
+			.gm-row b { font-variant-numeric: tabular-nums; }
+			.gm-presets { display: flex; gap: 12px; justify-content: center; margin-top: 4px; }
+			.gm-presets button { font: inherit; font-size: .55em; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+			.gm-presets button:hover { border-color: var(--accent); color: var(--accent); }
+
+			/* tripling grid */
+			.tgrid { position: relative; display: grid; grid-template-columns: 64px repeat(8, 58px); grid-template-rows: 40px repeat(7, 48px); gap: 3px; font-size: .74em; justify-content: center; }
+			.tg-h { display: flex; align-items: center; justify-content: center; gap: 3px; color: var(--muted); }
+			.tg-c { position: relative; display: grid; place-items: center; border-radius: 7px; background: #f6f8fb; transition: background .6s, border-color .6s, opacity .6s; }
+			.tg-c.has { background: #fff; border: 1.5px solid #cbd5e1; }
+			.w-tag { font-size: .78em; color: var(--accent); font-weight: 700; opacity: 0; transition: opacity .5s; }
+			.s1 .w-tag { opacity: 1; }
+			.cut { position: absolute; opacity: 0; transition: opacity .5s; pointer-events: none; }
+			.cut.h { border-top: 2.5px dashed #64748b; }
+			.cut.v { border-left: 2.5px dashed #64748b; }
+			.s1 .cut { opacity: 1; }
+			.seam::before, .seam::after { content: ""; position: absolute; left: 8%; right: 8%; top: 50%; height: 3px; border-radius: 2px; background: #475569; transform: rotate(45deg) scaleX(0); transition: transform .45s; }
+			.seam::after { transform: rotate(-45deg) scaleX(0); transition-delay: .15s; }
+			.s2 .seam::before { transform: rotate(45deg) scaleX(1); }
+			.s2 .seam::after { transform: rotate(-45deg) scaleX(1); }
+			.s2 .seam { opacity: .45; }
+			.s3 .blk-t { background: #b2dfdb; border-color: #4db6ac; }
+			.s3 .blk-o { background: #ffccbc; border-color: #ff8a65; }
+			.s3 .blk-b { background: #bbdefb; border-color: #64b5f6; }
+
+			/* shared */
+			svg .blk { fill: #fff; stroke-width: 2.5; }
+			svg .fnode { fill: var(--x); }
+			svg .fname { font-size: 24px; fill: #fff; font-weight: 700; font-style: italic; font-family: "Times New Roman", Georgia, serif; }
+			svg .link { stroke: var(--x); stroke-width: 3; }
+			svg .cross { stroke: var(--red); stroke-width: 2.5; stroke-dasharray: 6 6; opacity: 0; transition: opacity .5s; }
+			svg .cross.show { opacity: .85; }
+			svg .cross.gone { opacity: 0; transition: opacity 1.4s; }
+			svg .chk { font-size: 24px; fill: var(--z); font-weight: 800; opacity: 0; transition: opacity .5s; }
+			svg .chk.show { opacity: 1; }
+			svg .glab { font-size: 16px; fill: var(--accent); font-weight: 700; opacity: 0; transition: opacity .5s; }
+			svg .glab.show { opacity: 1; }
+
+			/* diagonal walk */
+			svg .gpt { fill: #cbd5e1; }
+			svg .walk { stroke: var(--accent); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+			svg .fac { font-size: 14px; font-weight: 700; fill: var(--accent); opacity: 0; transition: opacity .4s; }
+			svg .fac.show { opacity: 1; }
+			.dtab { width: 100%; border-collapse: collapse; font-size: .6em; margin-top: 6px; }
+			.dtab th, .dtab td { padding: 3px 10px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+			.dtab th { text-align: left; color: var(--muted); font-weight: 600; }
+			.dtab td.col { opacity: .15; transition: opacity .4s; }
+			.dtab td.col.show { opacity: 1; }
+
+			/* rate curve */
+			svg .ref { stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 6 6; }
+			svg .rlab { font-size: 15px; fill: var(--ink2); }
+			svg .curve { stroke: var(--z); stroke-width: 3.5; fill: none; }
+			svg .rd { font-size: 18px; font-weight: 700; fill: var(--ink); }
+			svg .mile { font-size: 16px; fill: var(--ink2); opacity: 0; transition: opacity .4s; }
+			svg .mile.show { opacity: 1; }
+			svg .mile tspan.k { font-weight: 800; fill: var(--accent); }
+
+			/* contradiction */
+			svg .floor { stroke: var(--red); stroke-width: 3; }
+			svg .forbid { fill: rgba(198,40,40,.08); transition: fill .4s; }
+			svg .forbid.flash { fill: rgba(198,40,40,.28); }
+			svg .mk { fill: var(--blue); }
+			svg .mk-lab { font-size: 16px; font-weight: 700; fill: var(--blue); }
+			svg .contra { font-size: 26px; font-weight: 800; fill: var(--red); opacity: 0; transition: opacity .4s; }
+			svg .contra.show { opacity: 1; }
+			svg .hop { font-size: 13px; fill: var(--muted); opacity: 0; transition: opacity .3s; }
+			svg .hop.show { opacity: 1; }
+
+			/* tripod */
+			svg .tp-edge { stroke-width: 6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+			svg .tp-v { fill: var(--ink); }
+			svg .tp-name { font-size: 26px; font-weight: 700; }
+			svg .tp-len { font-size: 22px; fill: var(--muted); font-weight: 600; }
+			.tp-cap { text-align: center; font-size: .66em; line-height: 1.4; min-height: 3.2em; }
+			.tp-cap b { color: var(--accent); }
+
+			/* grouped bars */
+			.gbars { display: flex; align-items: flex-end; justify-content: center; gap: 46px; height: 330px; padding-top: 20px; }
+			.gb { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+			.gb .pair { display: flex; align-items: flex-end; gap: 8px; height: 280px; }
+			.gb .b { width: 52px; border-radius: 8px 8px 3px 3px; height: calc(var(--h) * 9px); transform: scaleY(0); transform-origin: bottom; transition: transform .9s cubic-bezier(.3,0,.2,1); transition-delay: calc(var(--d, 0) * 1ms); position: relative; }
+			.gb .b span { position: absolute; top: -26px; left: 0; right: 0; text-align: center; font-size: .6em; font-weight: 750; }
+			.present .gb .b { transform: scaleY(1); }
+			.gb .b.new { background: var(--y); }
+			.gb .b.old { background: var(--z); }
+			.gb .n { font-size: .65em; color: var(--muted); }
+			.legend { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .58em; color: var(--ink2); margin-top: 10px; }
+			.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+			/* F2 counter */
+			.counter-row { display: flex; align-items: baseline; gap: 16px; }
+			#f2num { display: inline-block; transition: color .4s; color: var(--blue); }
+			#f2num.bump { animation: pop .45s cubic-bezier(.3,1.5,.6,1); }
+			#f2num.opt { color: var(--z); }
+			.pbar { height: 14px; background: #f1f5f9; border-radius: 7px; overflow: hidden; margin: 10px 0 12px; }
+			.pbar div { height: 100%; width: 40%; background: var(--blue); border-radius: 7px; transition: width .6s ease, background .4s; }
+			.pbar div.opt { background: var(--z); }
+			.opt-badge { font-size: .55em; font-weight: 800; color: var(--z); opacity: 0; transition: opacity .4s; }
+			.opt-badge.show { opacity: 1; }
+
+			/* compare */
+			.compare { display: grid; grid-template-columns: 1fr 70px 1fr; align-items: center; gap: 10px; margin-bottom: .5em; }
+			.compare > .box { align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+			.compare .arrow-big { font-size: 2.6em; color: var(--accent); text-align: center; }
+
+			.ok { color: var(--z); }
+			.warn { color: var(--amber); }
+			.links li { font-size: .72em; }
+		</style>
+	</head>
+	<body>
+		<div class="reveal">
+			<div class="slides">
+
+				<!-- ===================================================== TITLE -->
+				<section id="title" data-anim="title">
+					<div class="title-grid">
+						<div>
+							<div class="kicker">Algorithm Engineering · 2026</div>
+							<h1>The Matrix Multiplication Exponent Is <span class="accent">9/4</span></h1>
+							<p class="lead">How polynomial multiplication beat 36 years of the laser method, and why $\omega \ne 2$</p>
+							<p class="byline">Alex Avdiushenko ·
+								<a href="https://avalur.me/posts/matrix-multiplication-nine-fourths">blog post</a> ·
+								<a href="https://avalur.github.io/talks/MatrixExponent2026.html">these slides</a></p>
+						</div>
+						<div class="mm-demo" id="mmDemo"></div>
+					</div>
+					<aside class="notes">
+						A year ago we did Strassen and AlphaEvolve for fixed small sizes. Today: the asymptotic question, which seems to be closed this autumn.
+					</aside>
+				</section>
+
+				<!-- ===================================================== INTRO -->
+				<section>
+					<section>
+						<div class="kicker">A year ago in this course</div>
+						<h2>Small sizes, one multiplication at a time</h2>
+						<div class="grid2">
+							<div class="box l-z">
+								<div class="swap"><span class="old">8</span> <span class="arr">→</span> <span class="new">7</span></div>
+								<p>Strassen, 1969: $2\times 2$ matrices</p>
+							</div>
+							<div class="box l-acc">
+								<div class="swap"><span class="old">49</span> <span class="arr">→</span> <span class="new">48</span></div>
+								<p>AlphaEvolve, 2025: $4\times 4$ matrices</p>
+							</div>
+						</div>
+						<p class="fragment fade-up" style="margin-top:1.1em">Both are about <b>one fixed size</b>. The main theoretical question of the field is different:</p>
+						<p class="fragment fade-up punch">How does the cost of multiplying two $n\times n$ matrices grow as $n\to\infty$?</p>
+						<aside class="notes">Recall the previous post: Strassen 7 instead of 8, AlphaEvolve 48 instead of 49. Both results are about one specific size.</aside>
+					</section>
+
+					<section data-anim="omegaLine">
+						<h2>The exponent $\omega$</h2>
+						<p>If two $n\times n$ matrices can be multiplied with $O(n^{s})$ arithmetic operations, the infimum of all such $s$ is the <b>matrix multiplication exponent</b> $\omega$.</p>
+						<svg id="omegaLine" viewBox="0 0 1000 175" style="width:100%;margin-top:.3em"></svg>
+						<div class="ol-hist" id="olHist"></div>
+						<span class="fragment custom step" data-fragment-index="1"></span>
+						<span class="fragment custom step" data-fragment-index="2"></span>
+						<span class="fragment custom step" data-fragment-index="3"></span>
+						<span class="fragment custom step" data-fragment-index="4"></span>
+						<span class="fragment custom step" data-fragment-index="5"></span>
+						<span class="fragment custom step" data-fragment-index="6"></span>
+						<span class="fragment custom step" data-fragment-index="7"></span>
+						<p class="fragment" data-fragment-index="8" style="margin-top:.55em">Until autumn 2026: $2 \le \omega \lt 2.3712$. Many believed $\omega = 2$: multiplying matrices would be almost as cheap as adding them.</p>
+						<aside class="notes">Each click is the next record upper bound: Strassen 1969, Bini 1979, Schönhage 1981, Strassen 1986, Coppersmith–Winograd 1990, Alman et al. 2024, laser method + AlphaEvolve in August 2026. The cards below keep the whole history. The lower bound 2 never moved. Last click: the conjecture ω = 2.</aside>
+					</section>
+
+					<section data-anim="timeline">
+						<h2>Autumn 2026</h2>
+						<svg id="timeline" viewBox="0 0 1160 478" style="width:100%"></svg>
+						<p class="tiny muted" style="margin-top:0">Upper and lower bounds on $\omega$; the right panel is 2026 by month. Before September the record moved only in the third decimal place.</p>
+						<aside class="notes">
+							Sep 24: OpenAI preprint with 2.258. Oct 2: 9/4 (eight days, the record dropped by 0.12). Nov 24: matching lower bound. The lower bound 2 had not changed since 1969.
+						</aside>
+					</section>
+
+					<section data-background-gradient="linear-gradient(135deg, #f5f3ff 0%, #ecfeff 100%)">
+						<div class="kicker">November 24, 2026</div>
+						<div style="font-size:1.8em">$$\omega = \frac{9}{4} \quad \text{over every field}$$</div>
+						<ul>
+							<li class="fragment">The conjecture $\omega = 2$ is false: the number of operations grows exactly $1/4$ of a power faster than the size of the answer ($n^2$).</li>
+							<li class="fragment">All three papers were written by an internal OpenAI model, with no human authors:
+								<a href="https://github.com/openai/math/blob/main/preprints/Matrix-Multiplication-Nine-Fourths-October-2-2026/paper.pdf">upper bound</a>,
+								<a href="https://github.com/openai/math/blob/main/preprints/The-matrix-multiplication-exponent-is-nine-fourths-November-24-2026/paper.pdf">lower bound</a>.</li>
+						</ul>
+						<div class="grid3 fragment" style="margin-top:.8em">
+							<div class="box l-z"><b>① Upper bound</b>Where $9/4$ comes from: a beautiful and surprisingly short idea</div>
+							<div class="box l-y"><b>② Lower bound</b>111 pages, so only the overall outline</div>
+							<div class="box l-acc"><b>③ Status</b>What has already been checked independently</div>
+						</div>
+					</section>
+				</section>
+
+				<!-- ===================================================== 0 -->
+				<section>
+					<section class="divider" data-background-gradient="linear-gradient(135deg, #f5f3ff 0%, #ecfeff 100%)">
+						<div class="div-num">0</div>
+						<h2>From small schemes to the exponent $\omega$</h2>
+					</section>
+
+					<section>
+						<h2>Trivial bounds</h2>
+						<div class="grid2">
+							<div class="box l-y fragment fade-up">
+								<div class="big">$\omega \ge 2$</div>
+								<p>The answer consists of $n^2$ numbers, and each of them has to be at least written down.</p>
+							</div>
+							<div class="box l-z fragment fade-up">
+								<div class="big">$\omega \le 3$</div>
+								<p>The schoolbook algorithm computes $n^2$ dot products of length $n$.</p>
+							</div>
+						</div>
+					</section>
+
+					<section data-anim="bars">
+						<h2>Small schemes give the exponent</h2>
+						<p class="small">$u\times u$ matrices with $r$ multiplications (no commutativity) → apply recursively to blocks → $O(n^{\log_u r})$, so $\omega \le \log_u r$.</p>
+						<div class="bars" style="margin-top:1.4em">
+							<div class="bar-row"><span>Laderman, 1976 &nbsp;<span class="muted">$u=3,\ r=23$</span></span><div class="bar-track"><div class="bar-fill" style="--w:.854;--d:0;--c:#94a3b8"></div><i class="tgt" style="--w:.25"><span class="tgt-lab">target 2.25</span></i></div><span class="v">2.854</span></div>
+							<div class="bar-row"><span>Strassen, 1969 &nbsp;<span class="muted">$u=2,\ r=7$</span></span><div class="bar-track"><div class="bar-fill" style="--w:.807;--d:150"></div><i class="tgt" style="--w:.25"></i></div><span class="v">2.807</span></div>
+							<div class="bar-row"><span>AlphaEvolve, 2025 &nbsp;<span class="muted">$u=4,\ r=48$</span></span><div class="bar-track"><div class="bar-fill" style="--w:.7925;--d:300;--c:var(--accent)"></div><i class="tgt" style="--w:.25"></i></div><span class="v">2.7925</span></div>
+							<div class="bar-row"><span>AlphaTensor, 2022, $\mathbb{F}_2$ only &nbsp;<span class="muted">$u=4,\ r=47$</span></span><div class="bar-track"><div class="bar-fill" style="--w:.777;--d:450;--c:#64748b"></div><i class="tgt" style="--w:.25"></i></div><span class="v">2.777</span></div>
+						</div>
+						<p class="tiny muted" style="margin:.1em 0 0 446px">bars start at $\omega = 2$</p>
+						<p class="small fragment" data-fragment-index="1" style="margin-top:.4em">To reach $2.25$ this way we need about $u^{2.25}$ multiplications. For $16\times 16$:</p>
+						<div class="bars fragment" data-fragment-index="2" style="margin-top:0">
+							<div class="bar-row"><span>needed: $16^{2.25}$</span><div class="bar-track"><div class="bar-fill" style="--w:.2132;--c:var(--y)"></div></div><span class="v">512</span></div>
+							<div class="bar-row"><span>four levels of Strassen: $7^4$</span><div class="bar-track"><div class="bar-fill" style="--w:1;--d:200"></div></div><span class="v">2401</span></div>
+						</div>
+						<p class="small punch fragment" data-fragment-index="3" style="margin-top:.6em">Nobody knows such small schemes. Since the late 1970s all records were obtained indirectly.</p>
+					</section>
+
+					<section>
+						<h2>The indirect route</h2>
+						<div class="flow">
+							<div class="node t">$T$<small>cheap: rank $r$</small></div>
+							<div class="via fragment"><div class="arrow">⟶</div>$T^{\otimes m}$, linear substitutions,<br>a limit</div>
+							<div class="node m fragment">$\langle N, N, N\rangle$<small>matrix multiplication of size $N$</small></div>
+						</div>
+						<div class="fragment">
+							$$\omega \le \frac{\log r^m}{\log N} = \frac{\log r}{\log N^{1/m}}$$
+							<p class="small center">One copy of $T$ costs $r$ multiplications and yields matrix multiplication of "size" $N^{1/m}$.</p>
+						</div>
+						<p class="fragment punch center">We need a tensor that is cheap, but hides a lot of matrix multiplication.</p>
+						<aside class="notes">Rank = number of multiplications in the best bilinear scheme (see the tensor decompositions section of the previous post).</aside>
+					</section>
+
+					<section data-anim="laser">
+						<h2>36 years of the laser method</h2>
+						<ul class="small">
+							<li>Since 1990: the specially designed Coppersmith–Winograd tensor, and Strassen's <b>laser method</b> extracts many independent matrix products from its high powers.</li>
+							<li>$2.3755 \to$ <a href="https://arxiv.org/abs/2404.16349">$2.371339$</a> (2024) $\to$ <a href="https://arxiv.org/abs/2608.16884">$2.371177$</a> (2026, optimized with AlphaEvolve)</li>
+							<li class="fragment" data-fragment-index="1">2015: a broad class of laser method variants on this tensor <a href="https://arxiv.org/abs/1411.5414">cannot go below</a> $2.3078$.</li>
+						</ul>
+						<svg id="laserSvg" viewBox="0 0 1000 200" style="width:100%;margin-top:.3em"></svg>
+						<span class="fragment custom step" data-fragment-index="2"></span>
+					</section>
+				</section>
+
+				<!-- ===================================================== 1 -->
+				<section>
+					<section class="divider" data-background-gradient="linear-gradient(135deg, #f5f3ff 0%, #ecfeff 100%)">
+						<div class="div-num">1</div>
+						<h2>Upper bound: polynomial multiplication</h2>
+						<p>In 2026, the cheap tensor $T$ was polynomial multiplication.</p>
+					</section>
+
+					<section data-anim="kara">
+						<h2>Warm-up: Karatsuba</h2>
+						<div class="grid2 g55">
+							<div>
+								$$(\gx{x_0} + \gx{x_1}\xi)(\oy{y_0} + \oy{y_1}\xi) = \tz{z_0} + \tz{z_1}\xi + \tz{z_2}\xi^2$$
+								$$\tz{z_0} = \gx{x_0}\oy{y_0}, \quad \tz{z_1} = \gx{x_0}\oy{y_1} + \gx{x_1}\oy{y_0}, \quad \tz{z_2} = \gx{x_1}\oy{y_1}$$
+								<p class="small">Directly: 4 multiplications. <a href="https://en.wikipedia.org/wiki/Karatsuba_algorithm">Karatsuba's trick</a>: three.</p>
+								<div class="small">
+									<p class="fragment" data-fragment-index="1">$m_1 = \gx{x_0}\cdot\oy{y_0}$</p>
+									<p class="fragment" data-fragment-index="2">$m_2 = \gx{x_1}\cdot\oy{y_1}$</p>
+									<p class="fragment" data-fragment-index="3">$m_3 = (\gx{x_0}+\gx{x_1})\cdot(\oy{y_0}+\oy{y_1})$</p>
+									<p class="fragment" data-fragment-index="4">$\tz{z_0} = m_1,\quad \tz{z_1} = m_3 - m_1 - m_2,\quad \tz{z_2} = m_2$</p>
+								</div>
+							</div>
+							<div class="kgrid">
+								<div></div><div class="kh">$\oy{y_0}$</div><div class="kh">$\oy{y_1}$</div>
+								<div class="kh">$\gx{x_0}$</div>
+								<div class="kc kc00">$\gx{x_0}\oy{y_0}$<span class="tag t1">m₁</span></div>
+								<div class="kc kc01">$\gx{x_0}\oy{y_1}$<span class="tag t3">z₁</span></div>
+								<div class="kh">$\gx{x_1}$</div>
+								<div class="kc kc10">$\gx{x_1}\oy{y_0}$<span class="tag t3">z₁</span></div>
+								<div class="kc kc11">$\gx{x_1}\oy{y_1}$<span class="tag t2">m₂</span></div>
+								<div class="kframe"><span>m₃ = all four</span></div>
+							</div>
+						</div>
+					</section>
+
+					<section>
+						<h2>Any lengths: $a+b-1$ multiplications</h2>
+						<div class="grid2 g55">
+							<div class="small">
+								<ol>
+									<li>evaluate both polynomials at $a+b-1$ points</li>
+									<li>multiply the values</li>
+									<li>interpolate: it is linear, no multiplications</li>
+								</ol>
+								<p>Fewer is impossible: the answer has $a+b-1$ independent coefficients.</p>
+								$$C(a, b) = \sum_{i=0}^{a-1}\sum_{j=0}^{b-1} \gx{x_i}\,\oy{y_j}\,\tz{z_{i+j}}, \quad R\big(C(a,b)\big) = a+b-1$$
+								<p class="fragment">$C(a,a)$: $a^2$ terms, rank $2a-1$.<br>$T_n = \sum x_{ij}\,y_{jk}\,z_{ki}$: $n^3$ terms, rank $\ge n^2$.</p>
+								<p class="fragment punch">Very cheap. How much matrix multiplication hides inside?</p>
+							</div>
+							<div>
+								<div class="cgrid" id="cGrid"></div>
+								<p class="cap">$C(4,4)$: 16 terms, but only 7 distinct $\tz{z}$'s, so 7 multiplications</p>
+							</div>
+						</div>
+					</section>
+
+					<section>
+						<h2>Where the matrices hide</h2>
+						<p class="small">Set all $\gx{x_i}$ to zero except $\gx{x_0}$: what remains is $\gx{x_0}\sum_{j} \oy{y_j}\tz{z_j}$, a dot product of length $b$ with <b>one</b> shared index $j$.</p>
+						<div class="grid2 g45">
+							<svg viewBox="0 0 440 380" style="width:100%;max-height:380px">
+								<line class="tri-edge draw fragment custom" data-fragment-index="1" x1="80" y1="320" x2="360" y2="320" stroke="#94a3b8"/>
+								<line class="tri-edge draw fragment custom" data-fragment-index="2" x1="360" y1="320" x2="220" y2="78" stroke="#94a3b8"/>
+								<line class="tri-edge draw fragment custom" data-fragment-index="3" x1="220" y1="78" x2="80" y2="320" stroke="#94a3b8"/>
+								<text class="tri-lab serif fragment" data-fragment-index="1" x="220" y="362" text-anchor="middle">k</text>
+								<text class="tri-lab serif fragment" data-fragment-index="2" x="316" y="192" text-anchor="middle">i</text>
+								<text class="tri-lab serif fragment" data-fragment-index="3" x="122" y="192" text-anchor="middle">j</text>
+								<circle class="tri-node" cx="220" cy="78" r="34" fill="#2e7d32"/>
+								<circle class="tri-node" cx="80" cy="320" r="34" fill="#e65100"/>
+								<circle class="tri-node" cx="360" cy="320" r="34" fill="#00897b"/>
+								<text class="tri-name serif" x="220" y="89" text-anchor="middle">X</text>
+								<text class="tri-name serif" x="80" y="331" text-anchor="middle">Y</text>
+								<text class="tri-name serif" x="360" y="331" text-anchor="middle">Z</text>
+								<text class="fragment serif" data-fragment-index="4" x="220" y="252" text-anchor="middle" style="font-size:40px;font-weight:700;fill:#7c3aed">T<tspan baseline-shift="sub" style="font-size:26px">b</tspan></text>
+							</svg>
+							<div class="small">
+								<p>$T_n = \sum x_{ij}\,y_{jk}\,z_{ki}$ has <b>three</b> shared indices, and each misses one factor: $j$ is shared by $x, y$; $k$ by $y, z$; $i$ by $z, x$.</p>
+								<p class="fragment" data-fragment-index="1">$\gx{x}\sum_k \oy{y_k}\tz{z_k}$ brings $k$</p>
+								<p class="fragment" data-fragment-index="2">$\oy{y}\sum_i \tz{z_i}\gx{x_i}$ brings $i$</p>
+								<p class="fragment" data-fragment-index="3">$\tz{z}\sum_j \gx{x_j}\oy{y_j}$ brings $j$</p>
+								<div class="fragment" data-fragment-index="4">
+									$$\text{their } \otimes = \sum_{i,j,k} \gx{X_{ij}}\,\oy{Y_{jk}}\,\tz{Z_{ki}} = T_b$$
+									<p class="tiny muted">$\gx{X_{ij}} = \gx{x}\otimes\gx{x_i}\otimes\gx{x_j}$, and similarly for $\oy{Y}$, $\tz{Z}$: exactly $b\times b$ matrix multiplication.</p>
+								</div>
+							</div>
+						</div>
+					</section>
+
+					<section data-anim="gamma">
+						<h2>Symmetrize and count</h2>
+						<p class="small">Tensor $C(a,a)$ with two copies of itself, roles of $x, y, z$ rotated: rank $\le (2a-1)^3$. Let $F(a,a)$ be the size of matrix multiplication that one copy yields asymptotically (<a href="https://eccc.weizmann.ac.il/report/2026/281/">precise definition</a> via high tensor powers).</p>
+						$$\omega \le \frac{3\log(2a-1)}{\log F(a,a)} \qquad\text{and if } F(a,a)\approx a^{\gamma}: \quad \omega \le \frac{3}{\gamma}$$
+						<div class="gm" id="gammaUi"></div>
+						<p class="small punch center" style="margin-top:.4em">The whole problem comes down to how fast $F(a,a)$ grows. Simple zeroing gives only $F(a,a)\ge a$.</p>
+					</section>
+
+					<section data-anim="tripling">
+						<h2>Inequality 1: tripling</h2>
+						<div class="grid2 g45">
+							<div class="small">
+								<p>Short $f$ ($a$ coefficients) times long $g$ ($3h+a-1$ coefficients). Cut $g$ and the answer into three parts.</p>
+								<p class="fragment" data-fragment-index="1">Middle $\oy{y}$'s $\times\,\varepsilon$, middle $\tz{z}$'s $\times\,\varepsilon^{-1}$. Inside the blocks nothing changes.</p>
+								<p class="fragment" data-fragment-index="2">Terms at the seams get $\varepsilon$ and vanish as $\varepsilon\to 0$. No terms with $\varepsilon^{-1}$.</p>
+								<p class="fragment" data-fragment-index="3">Three copies of $C(a,h)$, disjoint in $\oy{y}$ and $\tz{z}$, all sharing the same $\gx{x}$'s. The middle one is flipped.</p>
+								<div class="fragment" data-fragment-index="4">$$F(a,\,3h+a-1) \ge 3F(a,h)$$</div>
+							</div>
+							<div>
+								<div class="tgrid" id="tripGrid"></div>
+								<p class="cap">$C(2,7) \to 3\times C(2,2)$; cell $(\oy{y_j}, \tz{z_k})$ holds $\gx{x_i}$ if $k=j+i$. After Fig. 1 of the OpenAI paper.</p>
+							</div>
+						</div>
+					</section>
+
+					<section data-anim="concave">
+						<h2>Inequality 2: concavity</h2>
+						<div class="grid2">
+							<div class="small">
+								<p>Two multiplications with a shared factor, $(f, g_1, g_2) \mapsto (fg_1, fg_2)$, $b$ coefficients each, degenerate into $f$ times $b+1$ and $f$ times $b-1$ coefficients.</p>
+								<p class="muted">The determinant $uw - vs$ and an exact sequence from representation theory (Clebsch–Gordan).</p>
+								$$2F(a,b) \ge F(a, b+1) + F(a, b-1)$$
+								<p>The increments $F(a,b+1) - F(a,b)$ never grow in $b$.</p>
+							</div>
+							<svg id="concaveSvg" viewBox="0 0 540 400" style="width:100%"></svg>
+						</div>
+					</section>
+
+					<section data-anim="shared">
+						<h2>The catch: a shared factor</h2>
+						<div class="grid2">
+							<div class="small">
+								<p>In both degenerations the blocks share the same first factor $f$: not yet a direct sum of independent problems.</p>
+								<p class="fragment" data-fragment-index="1">Take $2M$ copies ($M$ = number of blocks): the blocks become fully independent, plus a bonus dot product of length $M$.</p>
+								<p class="fragment" data-fragment-index="2">The $\gx{x}$'s get trial block numbers $g$ via roots of unity (the DFT). The weight $(g-h)^2\ge 0$ keeps only terms with $g = h$ as $\varepsilon\to 0$.</p>
+								<p class="fragment punch" data-fragment-index="3">The main technical novelty of the paper.</p>
+							</div>
+							<svg id="sharedSvg" viewBox="0 0 540 400" style="width:100%"></svg>
+						</div>
+					</section>
+
+					<section data-anim="a2">
+							<h2>Try it: $a = 2$</h2>
+							<div class="grid2 g64">
+								<div class="small">
+									<p class="fragment">We know $F(2,1) = 2$.</p>
+									<p class="fragment">Tripling with $a=h=2$: $\;F(2,7) \ge 3F(2,2)$, so the five increments from $F(2,2)$ to $F(2,7)$ sum to at least $2F(2,2)$.</p>
+									<p class="fragment">Concavity: each of them is at most the first one, $F(2,2) - F(2,1) = F(2,2) - 2$.</p>
+									<div class="fragment">$$2F(2,2) \le 5\big(F(2,2)-2\big) \;\Rightarrow\; F(2,2) \ge \frac{10}{3}$$
+									$$\omega \le \frac{3\log 3}{\log(10/3)} \approx 2.737$$</div>
+								</div>
+								<div class="bars fragment">
+									<div class="bar-row" style="grid-template-columns:160px 1fr 95px"><span>Strassen</span><div class="bar-track"><div class="bar-fill" style="--w:.807"></div></div><span class="v">2.807</span></div>
+									<div class="bar-row" style="grid-template-columns:160px 1fr 95px"><span>AlphaEvolve</span><div class="bar-track"><div class="bar-fill" style="--w:.7925;--d:150;--c:var(--accent)"></div></div><span class="v">2.7925</span></div>
+									<div class="bar-row" style="grid-template-columns:160px 1fr 95px"><span><b>degree-1 polys</b></span><div class="bar-track"><div class="bar-fill" style="--w:.737;--d:300;--c:var(--y)"></div></div><span class="v">2.737</span></div>
+								</div>
+							</div>
+							<p class="fragment punch">The very polynomials of Karatsuba's trick already beat Strassen and AlphaEvolve.</p>
+						</section>
+
+						<section data-anim="diag">
+							<div class="kicker">For the curious</div>
+							<h2>The general case, step by step</h2>
+							<div class="grid2 g55 top">
+								<div class="small" style="font-size:.72em">
+									<p><b>One step in $b$.</b> Tripling with $h=b$: over $2b+a-1$ steps $F$ gains at least $2F(a,b)$. By concavity the first increment is the largest, so it is at least the average:</p>
+									$$F(a,b+1) \ge F(a,b)\Big(1 + \frac{2}{2b+a-1}\Big)$$
+									<p><b>One diagonal step</b> $(a,a)\to(a,a{+}1)\to(a{+}1,a{+}1)$, using $F(a+1,a) = F(a,a+1)$:</p>
+									$$\frac{F(a+1,a+1)}{F(a,a)} \ge \frac{3a+1}{3a-1}\cdot\frac{3a+2}{3a} \approx 1 + \frac{4}{3a}$$
+									<p><b>Telescoping</b> from $F(1,1) = 1$:</p>
+									$$F(a,a) \ge \Lambda_a = \frac{3a-1}{2}\prod_{i=1}^{a-1}\Big(1+\frac{1}{3i}\Big)$$
+								</div>
+								<div>
+									<svg id="diagSvg" viewBox="0 0 470 430" style="width:100%;max-height:430px"></svg>
+									<table class="dtab" id="diagTab"></table>
+								</div>
+							</div>
+						</section>
+
+						<section>
+							<h2>Why exactly $4/3$?</h2>
+							<p>Power functions grow exactly like this: $\displaystyle\frac{(a+1)^c}{a^c} = \Big(1+\frac{1}{a}\Big)^c \approx 1 + \frac{c}{a}$.</p>
+							<p class="fragment">Each diagonal step multiplies $F$ by $\approx 1 + \frac{4}{3a}$: two steps of $\frac{2}{3a}$ each. So $c = 4/3$.</p>
+							<div class="fragment">
+								<p>Rigorously, in two lines: $\big(1+\frac{1}{3i}\big)^3 \ge 1+\frac{1}{i}$, therefore</p>
+								$$\prod_{i=1}^{a-1}\Big(1+\frac{1}{3i}\Big)^3 \ge \prod_{i=1}^{a-1}\frac{i+1}{i} = a, \qquad \frac{3a-1}{2} \ge a$$
+							</div>
+							<div class="fragment" style="font-size:1.25em">$$\Lambda_a \ge a^{4/3} \;\Longrightarrow\; \gamma = \frac{4}{3} \;\Longrightarrow\; \omega \le \frac{9}{4}$$</div>
+						</section>
+
+					<section data-anim="rate">
+						<h2>How long must the polynomials be?</h2>
+						<svg id="rateSvg" viewBox="0 0 1100 470" style="width:100%"></svg>
+						<p class="tiny muted" style="margin-top:0">The bound $3\log(2a-1)/\log\Lambda_a$ as a function of the polynomial length $a$, computed live. The limit $9/4$ is reached only as $a\to\infty$.</p>
+					</section>
+
+					<section>
+						<h2>190 coefficients vs 36 years</h2>
+						<div class="grid2">
+							<div class="box l-z center">
+								<div class="huge pop" style="color:var(--z)">190</div>
+								<p class="rise" style="--d:300">coefficients are enough to beat 36 years of the laser method</p>
+							</div>
+							<div class="box l-acc fragment">
+								<b>A three-line exercise from <a href="https://eccc.weizmann.ac.il/report/2026/281/">Shpilka's notes</a></b>
+								The same inequalities give
+								$$F(4c-1, 4c-1) \ge 6F(c,c) \;\Rightarrow\; \omega \le \frac{6}{\log_2 6} \approx 2.321$$
+								That is already well below everything known before the autumn.
+							</div>
+						</div>
+					</section>
+
+					<section>
+						<h2>Is it an algorithm?</h2>
+						<div class="grid3">
+							<div class="box l-amber">
+								<b>Non-constructive original</b>
+								Strassen's asymptotic spectrum: real functions on tensors, additive on $\oplus$, multiplicative on $\otimes$, not increasing under linear substitutions. Asymptotic rank = their maximum; on $T_n$ each is $\le n^{9/4}.$
+							</div>
+							<div class="box l-z fragment">
+								<b>Explicit algorithms by people</b>
+								<a href="https://arxiv.org/abs/2610.28627">Pass</a>: integer arithmetic via "polynomial packings". <a href="https://eccc.weizmann.ac.il/report/2026/281/">Shpilka</a>: an exposition for students plus an explicit algorithm. Base size for $9/4+\varepsilon$ is $\sim 2^{(1/\varepsilon)^{O(1)}}$: galactic.
+							</div>
+							<div class="box l-red fragment">
+								<b>A barrier</b>
+								<a href="https://arxiv.org/abs/2610.30054">Amanov, van den Berg, Zuiddam</a>: these ingredients cannot give anything below $9/4$, like $2.3078$ for the laser method. A month later: the claim that no method at all can.
+							</div>
+						</div>
+					</section>
+				</section>
+
+				<!-- ===================================================== 2 -->
+				<section>
+					<section class="divider" data-background-gradient="linear-gradient(135deg, #fff7ed 0%, #f5f3ff 100%)">
+						<div class="div-num">2</div>
+						<h2>Lower bound: why not 2</h2>
+						<p>Formal arithmetic circuits with $+, -, \times, \div$; the output must equal the matrix product as an identity of rational functions.</p>
+					</section>
+
+					<section>
+						<h2>Proof outline</h2>
+						<div class="grid3">
+							<div class="box fragment fade-up">
+								<span class="num">1</span>
+								<b>Reduce to a finite field</b>
+								If $\omega \lt 9/4$ over some field, there is a fixed size $s$ and a bilinear scheme with $r \lt s^{9/4}$. Its coefficients generate a finitely generated ring; the identities survive the quotient by a maximal ideal, which is a finite field.
+							</div>
+							<div class="box fragment fade-up">
+								<span class="num">2</span>
+								<b>Tensor networks</b>
+								Small tables at vertices, bits on wires, sum over internal wires. Any Boolean circuit fits. Witness problem: are $2^w$ words of $2w$ bits all distinct? A <a href="https://en.wikipedia.org/wiki/Bitonic_sorter">sorting network</a>: $O(w^2)$ per input bit.
+							</div>
+							<div class="box fragment fade-up">
+								<span class="num">3</span>
+								<b>Two contradicting statements</b>
+								One is proved unconditionally, the other follows from $\omega \lt 9/4$. Next slide.
+							</div>
+						</div>
+					</section>
+
+					<section data-anim="contra">
+						<h2>Two statements that cannot both hold</h2>
+						<div class="grid2 g45">
+							<div class="small stack">
+								<div class="box l-red"><b>Unconditional</b>Any network that checks $t$ independent lists at once (wires between lists allowed) spends more than $w^{\sigma}$ per input bit, for some $\sigma \gt 0$.</div>
+								<div class="box l-z fragment" data-fragment-index="1"><b>If $\omega \lt 9/4$</b>Any network can be <i>compressed</i>: $d$ copies cost less than $d$ separate ones, saving a power of the log of the size per copy, with a small surcharge per external bit.</div>
+								<p class="fragment" data-fragment-index="2">Compress the sorting network a fixed number of times: $O(w^{\eta})$ per input bit with $\eta \lt \sigma$.</p>
+							</div>
+							<svg id="contraSvg" viewBox="0 0 560 430" style="width:100%"></svg>
+						</div>
+						<p class="fragment small punch" data-fragment-index="3">If matrices multiplied faster, checking lists for duplicates would be too cheap: provably impossible. Almost all 111 pages derive network compression from $\omega \lt 9/4$.</p>
+					</section>
+
+					<section data-anim="tripod">
+						<h2>Where $9/4$ comes from: intuition</h2>
+						<div class="grid2 g55">
+							<div class="small">
+								<p>Spectrum functions put "prices" on tensors. A wire carrying a shared index costs in proportion to its bits: the price per bit works as a <b>distance</b>.</p>
+								<p>$T_n$: three factors, three pairwise shared indices, a <b>triangle</b>. A rank-$r$ decomposition: one label $\ell \le r$ seen by all three.</p>
+								$$(\text{perimeter})\cdot\log n \le (\text{label price})\cdot\log r$$
+								<p>So perimeter / label price is a lower bound on $\omega$.</p>
+							</div>
+							<div>
+								<svg id="tripodSvg" viewBox="0 0 500 380" style="width:100%"></svg>
+								<div class="tp-cap" id="tripodCap"></div>
+							</div>
+						</div>
+						<span class="fragment custom step" data-fragment-index="1"></span>
+						<p class="fragment tiny muted" data-fragment-index="2">Intuition, not a proof: the paper shows that such a tripod is impossible if $\omega \lt 9/4$, and builds network compression from that.</p>
+					</section>
+
+					<section>
+						<h2>Consequences: concrete sizes</h2>
+						<div class="grid2 g55">
+							<div class="small">
+								<p>Any bilinear scheme for $n\times n$: at least $\lceil n^{9/4}\rceil$ multiplications.</p>
+								<p>Any arithmetic circuit: at least $\lceil n^{9/4}/2\rceil$ multiplications and divisions, even if additions are free. Before: nothing better than $\Omega(n^2)$ for general circuits.</p>
+								<p class="fragment">For small $n$ it is weak: it beats Bläser's formula $\frac52 n^2 - 3n$ only from $n = 34$.</p>
+								<p class="fragment">Still open from the previous post: are 48 multiplications optimal for $4\times 4$? Are 23 needed for $3\times 3$ over $\mathbb{C}$?</p>
+							</div>
+							<div>
+								<div class="gbars">
+									<div class="gb"><div class="pair"><div class="b new" style="--h:5"><span>5</span></div><div class="b old" style="--h:7;--d:120"><span>7</span></div></div><div class="n">$2\times 2$</div></div>
+									<div class="gb"><div class="pair"><div class="b new" style="--h:12;--d:250"><span>12</span></div><div class="b old" style="--h:19;--d:370"><span>19</span></div></div><div class="n">$3\times 3$</div></div>
+									<div class="gb"><div class="pair"><div class="b new" style="--h:23;--d:500"><span>23</span></div><div class="b old" style="--h:28;--d:620"><span>28</span></div></div><div class="n">$4\times 4$</div></div>
+								</div>
+								<div class="legend"><span><i style="background:var(--y)"></i>new bound $\lceil n^{9/4}\rceil$</span><span><i style="background:var(--z)"></i>known before (7: 1971; 19: Bläser 2003; 28: his formula)</span></div>
+							</div>
+						</div>
+					</section>
+
+					<section>
+						<h2>Consequences: theory</h2>
+						<div class="grid3">
+							<div class="box l-acc fragment fade-up"><b>Ranks</b>Border rank of $T_n$ is at least $n^{9/4}$, asymptotic rank is exactly $n^{9/4}$. Strassen's conjecture on tight tensors predicted $n^2$: refuted too.</div>
+							<div class="box l-z fragment fade-up"><b>Rectangular</b>$n\times n^{\beta}$ by $n^{\beta}\times n$ costs $n^{2+o(1)}$ exactly when $\beta \le 1/2$, as claimed in the <a href="https://github.com/openai/math/blob/main/lean/docs/379.md">formalization</a>, with an explicit formula for every shape.</div>
+							<div class="box l-y fragment fade-up"><b>Related problems</b>In the algebraic model, inversion and the determinant have the same exponent as multiplication (Strassen, Bunch–Hopcroft, Baur–Strassen). So also $9/4$.</div>
+						</div>
+					</section>
+				</section>
+
+				<!-- ===================================================== 3 -->
+				<section>
+					<section class="divider" data-background-gradient="linear-gradient(135deg, #f5f3ff 0%, #ecfeff 100%)">
+						<div class="div-num">3</div>
+						<h2>What has been checked, and what hasn't</h2>
+					</section>
+
+					<section>
+						<h2><span class="ok">✓</span> Upper bound: established</h2>
+						<p class="small">Several independent expositions by people in less than a month:</p>
+						<div>
+							<span class="chip pop" style="--d:0"><a href="https://arxiv.org/abs/2610.28627">Pass</a>: constructive proof</span>
+							<span class="chip pop" style="--d:120"><a href="https://arxiv.org/abs/2610.18914">Lü</a>: key step in any characteristic</span>
+							<span class="chip pop" style="--d:240"><a href="https://arxiv.org/abs/2610.30054">Amanov, van den Berg, Zuiddam</a>: every field + barrier</span>
+							<span class="chip pop" style="--d:360"><a href="https://eccc.weizmann.ac.il/report/2026/281/">Shpilka</a>: explicit algorithm</span>
+							<span class="chip pop" style="--d:480"><a href="https://arxiv.org/abs/2611.09716">Doğan, Lysikov, Sakabe, Walter</a></span>
+						</div>
+						<p class="fragment small" style="margin-top:1em">Fun detail: the AI section of Shpilka's notes says that the original paper was worked through together with ChatGPT and Claude.</p>
+						<p class="fragment punch">The proof is 13 pages long. I would consider the upper bound an established fact.</p>
+					</section>
+
+					<section>
+						<h2><span class="warn">!</span> Lower bound: strongly supported, not yet reviewed</h2>
+						<ul class="small">
+							<li class="fragment">111 pages, relying on two companion papers posted the same day. No independent expert review yet.</li>
+							<li class="fragment"><a href="https://github.com/openai/math/blob/main/lean/docs/379.md">Lean formalization</a> claimed: exponent $9/4$ over every field for division-free circuits, plus divisions don't change the exponent. The bound $\lceil n^{9/4}/2\rceil$ for each $n$ is not formalized. Do the definitions match what we mean? No independent rerun seen yet.</li>
+							<li class="fragment">The repository calls its manuscripts "raw research data"; in October it <a href="https://github.com/openai/math/blob/main/history.md">withdrew</a> three algebraic geometry papers over a sign error.</li>
+							<li class="fragment">Contradicts v1 of <a href="https://arxiv.org/abs/2610.13971">Zhi-Wei Sun's preprint</a>: for $n = 2^8$ it claims border rank $\le 2^{17}$, the new lower bound is $2^{18}$. One of them is wrong.</li>
+						</ul>
+						<p class="fragment small punch">My take: the upper bound is proven; the lower bound is very strongly supported (a Lean formalization for a 111-page preprint is far more than usual), but into a textbook only after experts go through it.</p>
+					</section>
+				</section>
+
+				<!-- ===================================================== 4 -->
+				<section data-anim="f2">
+					<h2>Small sizes moved too</h2>
+					<div class="grid2 g55 top">
+						<div>
+							<h3>$3\times 3$ over $\mathbb{F}_2$: lower bound in 2026</h3>
+							<div class="counter-row"><span id="f2num" class="huge">20</span><span class="muted small">of 23 (Laderman's scheme)</span><span class="opt-badge" id="f2badge">✓ optimal</span></div>
+							<div class="pbar"><div id="f2bar"></div></div>
+							<div>
+								<span class="chip fragment">Wang: 20, then 21</span>
+								<span class="chip fragment">Yang et al.: 21, independently</span>
+								<span class="chip fragment"><a href="https://arxiv.org/abs/2610.01639">Rudich &amp; Rousseau</a>: 22, in Lean</span>
+								<span class="chip fragment"><a href="https://arxiv.org/abs/2610.11823">Tomar</a>: 23, in Lean</span>
+							</div>
+							<p class="fragment small" style="font-size:.66em">Laderman's 23 is optimal over $\mathbb{F}_2$ and among all schemes with integer coefficients: integer recursion on $3\times 3$ blocks cannot beat $\log_3 23 \approx 2.854$. Over $\mathbb{C}$: still between 19 and 23.</p>
+						</div>
+						<div class="stack">
+							<div class="box l-acc"><b>$3\times 2$ by $2\times m$</b><a href="https://arxiv.org/abs/2609.14393">Jason Yang with GPT-6</a>: lower bounds match Hopcroft–Kerr for $m \le 6$, so ranks 15, 20, 25, 30 are now exact.</div>
+							<div class="box l-amber"><b>$4\times 4$ is still open</b>48 multiplications over $\mathbb{C}$ (with rational coefficients <a href="https://arxiv.org/abs/2506.13242">in any characteristic except 2</a>) and 47 over $\mathbb{F}_2$.</div>
+						</div>
+					</div>
+				</section>
+
+				<!-- ===================================================== 5 -->
+				<section>
+					<h2>What this means in practice</h2>
+					<div class="grid3">
+						<div class="box l-z"><b>GPUs: almost nothing changes</b>cuBLAS does its $n^3$ on tensor cores; algorithms near $9/4$ are galactic; the only fast algorithm sometimes used in practice is still Strassen's. The <a href="https://avalur.me/posts/matrix-multiplication#6-algorithm-engineering-task-for-students">task</a> from the previous post stands: memory, caches and parallelism decide the speed.</div>
+						<div class="box l-amber fragment fade-up"><b>Algebraic model only</b>The lower bound says nothing about bit-level algorithms, for example in the Word RAM model.</div>
+						<div class="box l-acc fragment fade-up"><b>Now we know the limit</b>Every $O(n^{\omega})$ (linear systems, determinant, transitive closure) now means $O(n^{2.25+\varepsilon})$. If the lower bound holds, programs aiming at $\omega = 2$ hit a wall: e.g. the Cohn–Umans group-theoretic conjectures are false.</div>
+					</div>
+				</section>
+
+				<!-- ===================================================== 6 -->
+				<section>
+					<h2>Final thoughts</h2>
+					<div class="compare">
+						<div class="box l-z center"><div class="kicker">2025</div><div class="huge pop">2%</div><p>AI saved one multiplication for $4\times 4$</p></div>
+						<div class="arrow-big rise" style="--d:400">⟶</div>
+						<div class="box l-acc center"><div class="kicker">2026</div><div class="huge pop" style="--d:700">57 years</div><p>an AI model closed the question about $\omega$, and the answer is not what most people bet on</p></div>
+					</div>
+					<ul class="small">
+						<li class="fragment">People worked through the upper bound in less than a month, rewrote it in their own way and made it constructive. 13 pages: you can present it at a seminar.</li>
+						<li class="fragment">Shpilka's exposition is written exactly for students with no background. Highly recommended.</li>
+						<li class="fragment">The lower bound is still waiting for humanity to work through it.</li>
+					</ul>
+				</section>
+
+				<!-- ===================================================== 7 -->
+				<section>
+					<h2>Tasks for students</h2>
+					<div class="grid3">
+						<div class="box l-z rise" style="--d:0"><span class="num">1</span><b>Evaluation and interpolation</b>Multiply polynomials with $a+b-1$ multiplications via evaluation and interpolation. Compare accuracy in <code>double</code> for nodes $0, 1, 2, \ldots$ and for roots of unity as the degree grows; explain. Compare speed with Karatsuba and FFT.</div>
+						<div class="box l-y rise" style="--d:200"><span class="num">2</span><b>Degeneration by hand</b>Build $C(2,7)$ as a 3D array, apply the weights from the tripling slide, check that exactly three $C(2,2)$ blocks remain as $\varepsilon\to 0$. Repeat for other $a$ and $h$.</div>
+						<div class="box l-acc rise" style="--d:400"><span class="num">3</span><b>Bounds via LP</b>Tripling + concavity + $F(1,b) = b$, $F(a,b) = F(b,a)$, $F(a,b) \ge \max(a,b)$ as an LP on $1 \le a,b \le N$. Minimize $F(a,a)$, compare with $\Lambda_a$. Smallest $a$ with a bound better than $2.3712$?</div>
+					</div>
+				</section>
+
+				<section data-anim="title">
+					<h2>Thank you!</h2>
+					<div class="grid2">
+						<ul class="links">
+							<li>Blog post: <a href="https://avalur.me/posts/matrix-multiplication-nine-fourths">avalur.me/posts/matrix-multiplication-nine-fourths</a></li>
+							<li>Previous post: <a href="https://avalur.me/posts/matrix-multiplication">Matrix Multiplication with AlphaEvolve</a></li>
+							<li><a href="https://github.com/openai/math/blob/main/preprints/Matrix-Multiplication-Nine-Fourths-October-2-2026/paper.pdf">An Upper Bound of 9/4 for the Matrix Multiplication Exponent</a></li>
+							<li><a href="https://github.com/openai/math/blob/main/preprints/The-matrix-multiplication-exponent-is-nine-fourths-November-24-2026/paper.pdf">The matrix multiplication exponent is nine fourths</a></li>
+							<li><a href="https://eccc.weizmann.ac.il/report/2026/281/">Shpilka's exposition for students</a></li>
+							<li><a href="https://github.com/openai/math/blob/main/lean/docs/379.md">Lean formalization notes</a></li>
+						</ul>
+						<div class="mm-demo"></div>
+					</div>
+				</section>
+
+			</div>
+		</div>
+
+		<script src="../dist/reveal.js"></script>
+		<script src="../plugin/notes/notes.js"></script>
+		<script src="../plugin/math/math.js"></script>
+		<script>
+		(function () {
+			'use strict';
+			const NS = 'http://www.w3.org/2000/svg';
+			const $ = (s, r = document) => r.querySelector(s);
+			const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+			function S(tag, attrs, parent, text) {
+				const e = document.createElementNS(NS, tag);
+				if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+				if (text != null) e.textContent = text;
+				if (parent) parent.appendChild(e);
+				return e;
+			}
+			// SVG text with "^x" rendered as a superscript x
+			function rich(el, s) {
+				el.textContent = '';
+				s.split(/(\^\S)/).forEach(p => {
+					if (p.startsWith('^')) S('tspan', { 'baseline-shift': 'super', 'font-size': '72%' }, el, p.slice(1));
+					else if (p) S('tspan', {}, el, p);
+				});
+				return el;
+			}
+			function H(tag, attrs, parent, html) {
+				const e = document.createElement(tag);
+				if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+				if (html != null) e.innerHTML = html;
+				if (parent) parent.appendChild(e);
+				return e;
+			}
+			const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+			const linear = t => t;
+
+			// Every slide change bumps the token, which stops loops and tweens of the old slide.
+			let token = 0;
+			function tween(ms, fn, ez = ease) {
+				const my = token;
+				return new Promise(resolve => {
+					const t0 = performance.now();
+					function frame(now) {
+						if (my !== token) return resolve(false);
+						const t = Math.min(1, (now - t0) / ms);
+						fn(ez(t));
+						t < 1 ? requestAnimationFrame(frame) : resolve(true);
+					}
+					requestAnimationFrame(frame);
+				});
+			}
+			function sleep(ms) {
+				const my = token;
+				return new Promise(resolve => setTimeout(() => resolve(my === token), ms));
+			}
+			function lenOf(pts) {
+				let L = 0;
+				for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+				return L;
+			}
+			const poly = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+			function drawPath(parent, pts, attrs) {
+				const p = S('path', Object.assign({ d: poly(pts), fill: 'none' }, attrs), parent);
+				p.classList.add('draw');
+				p.style.setProperty('--len', Math.ceil(lenOf(pts)) + 2);
+				return p;
+			}
+			function replay(elts) {
+				elts.forEach(e => { e.style.transition = 'none'; e.classList.remove('on'); });
+				void document.body.offsetWidth;
+				requestAnimationFrame(() => requestAnimationFrame(() => elts.forEach(e => { e.style.transition = ''; e.classList.add('on'); })));
+			}
+			function showAll(elts, cls, on) { elts.forEach(e => e.classList.toggle(cls, on)); }
+
+			const ANIM = {};
+
+			// ------------------------------------------------------------------ title: A x B = C
+			function buildMM(box) {
+				const n = 4;
+				const grid = (cls, label) => {
+					const w = H('div', { class: 'mm-wrap' }, box);
+					const g = H('div', { class: 'mm-g ' + cls }, w);
+					for (let i = 0; i < n * n; i++) H('div', { class: 'c' }, g);
+					H('div', { class: 'mm-l' }, w, label);
+				};
+				grid('gA', 'A'); H('div', { class: 'mm-op' }, box, '×');
+				grid('gB', 'B'); H('div', { class: 'mm-op' }, box, '=');
+				grid('gC', 'C');
+			}
+			$$('.mm-demo').forEach(buildMM);
+			async function mmLoop(box) {
+				const n = 4, A = $$('.gA .c', box), B = $$('.gB .c', box), C = $$('.gC .c', box);
+				for (;;) {
+					C.forEach(c => c.classList.remove('done', 'cur'));
+					for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+						A.forEach((c, k) => c.classList.toggle('hl', (k / n | 0) === i));
+						B.forEach((c, k) => c.classList.toggle('hl', k % n === j));
+						C.forEach((c, k) => c.classList.toggle('cur', k === i * n + j));
+						if (!await sleep(240)) return;
+						C[i * n + j].classList.add('done');
+					}
+					[...A, ...B, ...C].forEach(c => c.classList.remove('hl', 'cur'));
+					if (!await sleep(1600)) return;
+				}
+			}
+			ANIM.title = { enter(s) { mmLoop($('.mm-demo', s)); } };
+
+			// ------------------------------------------------------------------ omega line
+			(function buildOmegaLine() {
+				const svg = $('#omegaLine'), X = v => 60 + (v - 2) * 880;
+				S('line', { x1: 60, y1: 95, x2: 940, y2: 95, stroke: '#94a3b8', 'stroke-width': 2 }, svg);
+				for (let k = 0; k <= 10; k++) {
+					const v = 2 + k / 10, x = X(v);
+					S('line', { x1: x, y1: 88, x2: x, y2: 102, stroke: '#94a3b8' }, svg);
+					S('text', { x, y: 128, 'text-anchor': 'middle', class: 'ax' }, svg, v.toFixed(1));
+				}
+				S('rect', { id: 'olBand', x: 60, y: 79, width: 880, height: 32, rx: 7, fill: 'rgba(0,137,123,.16)', stroke: '#00897b', 'stroke-width': 2 }, svg);
+				S('text', { id: 'olLab', x: 500, y: 55, 'text-anchor': 'middle', class: 'ol-lab' }, svg, '');
+				const g = S('g', { class: 'ol-conj' }, svg);
+				S('circle', { cx: 60, cy: 95, r: 9, fill: '#7c3aed' }, g);
+				S('text', { x: 60, y: 162, 'text-anchor': 'start', class: 'ol-conj-t' }, g, 'conjecture: ω = 2 ?');
+			})();
+			// one record per click: step k shows seq[k-1]; step 8 adds the conjecture (CSS .s8)
+			const OL = {
+				seq: [[2.8074, '1969', 'Strassen'], [2.78, '1979', 'Bini et al.'], [2.522, '1981', 'Schönhage'], [2.479, '1986', 'Strassen'],
+					[2.3755, '1990', 'Coppersmith–Winograd'], [2.371339, '2024', 'Alman et al.'], [2.371177, '2026', 'laser method + AlphaEvolve']],
+				cur: 3, k: 0, run: 0
+			};
+			OL.cells = OL.seq.map(([v, year, who]) => {
+				const c = H('div', { class: 'olh' }, $('#olHist'));
+				H('b', {}, c, year); H('span', {}, c, who); H('i', {}, c, 'ω &lt; ' + v);
+				return c;
+			});
+			function olCells(k) { OL.cells.forEach((c, i) => { c.classList.toggle('on', i < k); c.classList.toggle('cur', i === k - 1); }); }
+			ANIM.omegaLine = {
+				enter() {
+					OL.cur = 3; OL.k = 0; OL.run++;
+					$('#olBand').setAttribute('width', 880);
+					$('#olLab').textContent = 'trivially: 2 ≤ ω ≤ 3';
+					olCells(0);
+				},
+				step(s, n) {
+					const k = Math.min(n, OL.seq.length);
+					if (k === OL.k) return;
+					OL.k = k;
+					olCells(k);
+					const band = $('#olBand'), lab = $('#olLab'), X = v => 60 + (v - 2) * 880;
+					const from = OL.cur, to = k ? OL.seq[k - 1][0] : 3, run = ++OL.run;
+					lab.textContent = k ? `${OL.seq[k - 1][1]}, ${OL.seq[k - 1][2]}: ω < ${to}` : 'trivially: 2 ≤ ω ≤ 3';
+					tween(520, t => {
+						if (run !== OL.run) return;
+						OL.cur = from + (to - from) * t;
+						band.setAttribute('width', X(OL.cur) - 60);
+					});
+				}
+			};
+
+			// ------------------------------------------------------------------ timeline
+			(function buildTimeline() {
+				const svg = $('#timeline');
+				const X = y => 90 + (y - 1966) / 60 * 650;
+				const XM = m => 795 + (m - 8) / 4.5 * 340;
+				const Y = v => 420 - (v - 1.95) / 1.07 * 390;
+				const md = (mo, d) => mo + (d - 1) / 31;
+				[2, 2.2, 2.4, 2.6, 2.8, 3].forEach(v => {
+					S('line', { x1: 90, x2: 740, y1: Y(v), y2: Y(v), class: 'grid' }, svg);
+					S('line', { x1: 795, x2: 1140, y1: Y(v), y2: Y(v), class: 'grid' }, svg);
+					S('text', { x: 80, y: Y(v) + 5, 'text-anchor': 'end', class: 'ax' }, svg, v.toFixed(1));
+				});
+				S('text', { x: 30, y: Y(2.5), 'text-anchor': 'middle', class: 'serif', style: 'font-size:26px;fill:#64748b' }, svg, 'ω');
+				[1970, 1980, 1990, 2000, 2010, 2020].forEach(y => S('text', { x: X(y), y: 446, 'text-anchor': 'middle', class: 'ax' }, svg, y));
+				['Aug', 'Sep', 'Oct', 'Nov', 'Dec'].forEach((t, i) => S('text', { x: XM(8 + i), y: 446, 'text-anchor': 'middle', class: 'ax' }, svg, t));
+				S('text', { x: XM(10.2), y: 472, 'text-anchor': 'middle', class: 'ax', style: 'font-weight:700' }, svg, '2026');
+				S('line', { x1: 768, x2: 768, y1: 30, y2: 428, class: 'sep' }, svg);
+
+				const hist = [[1969, 2.8074], [1978, 2.796], [1979, 2.780], [1981, 2.522], [1986, 2.479], [1990, 2.3755], [2010, 2.3737], [2012, 2.3729], [2014, 2.37286], [2020, 2.37286], [2022, 2.37187], [2023, 2.37155], [2024, 2.37134]];
+				const pts = [];
+				hist.forEach(([y, v], i) => { if (i) pts.push([X(y), Y(hist[i - 1][1])]); pts.push([X(y), Y(v)]); });
+				pts.push([X(2026), Y(2.37134)]);
+				const base = [];
+				const hp = drawPath(svg, pts, { class: 'up' }); hp.style.transitionDuration = '2.6s'; base.push(hp);
+				base.push(drawPath(svg, [[X(1966), Y(2)], [X(2026), Y(2)]], { class: 'lo' }));
+				const r0 = drawPath(svg, [[XM(8), Y(2.37134)], [XM(md(8, 20)), Y(2.37134)], [XM(md(8, 20)), Y(2.371177)], [XM(md(9, 24)), Y(2.371177)]], { class: 'up' });
+				r0.style.transitionDelay = '2.3s'; base.push(r0);
+				const l0 = drawPath(svg, [[XM(8), Y(2)], [XM(md(11, 24)), Y(2)]], { class: 'lo' });
+				l0.style.transitionDelay = '2.3s'; base.push(l0);
+				hist.forEach(([y, v]) => S('circle', { cx: X(y), cy: Y(v), r: 5, class: 'dot-up pop', style: `--d:${Math.round((X(y) - 90) / 650 * 2400)}` }, svg));
+
+				const labels = [
+					[X(1969) + 8, Y(2.8074) - 12, 'Strassen 1969', 'start', 300],
+					[X(1981) + 8, Y(2.522) - 12, 'Schönhage 1981', 'start', 900],
+					[X(1990) + 8, Y(2.3755) - 14, 'Coppersmith–Winograd 1990', 'start', 1400],
+					[740, Y(2.3713) + 30, '2010–2024: third decimal digit', 'end', 2200],
+					[XM(8) + 4, Y(2.3713) - 14, 'Aug: 2.3712', 'start', 2700]
+				];
+				labels.forEach(([x, y, t, a, d]) => S('text', { x, y, 'text-anchor': a, class: 'lab fade', style: `--d:${d}` }, svg, t));
+
+				const lg = S('g', { class: 'fade', style: '--d:200' }, svg);
+				S('line', { x1: 470, x2: 505, y1: 62, y2: 62, class: 'up' }, lg); S('text', { x: 513, y: 67, class: 'lab' }, lg, 'upper bound');
+				S('line', { x1: 470, x2: 505, y1: 90, y2: 90, class: 'lo' }, lg); S('text', { x: 513, y: 95, class: 'lab' }, lg, 'lower bound');
+
+				drawPath(svg, [[XM(md(9, 24)), Y(2.371177)], [XM(md(9, 24)), Y(2.258)], [XM(md(10, 2)), Y(2.258)]], { class: 'up fragment custom', 'data-fragment-index': 1 });
+				S('text', { x: XM(md(9, 24)) - 10, y: Y(2.258) + 32, 'text-anchor': 'end', class: 'lab fragment', 'data-fragment-index': 1, style: 'font-weight:700' }, svg, 'Sep 24: 2.258');
+				drawPath(svg, [[XM(md(10, 2)), Y(2.258)], [XM(md(10, 2)), Y(2.25)], [XM(md(12, 10)), Y(2.25)]], { class: 'up fragment custom', 'data-fragment-index': 2 });
+				S('text', { x: XM(md(10, 2)) + 8, y: Y(2.25) - 16, class: 'lab fragment', 'data-fragment-index': 2, style: 'font-weight:700' }, svg, 'Oct 2: ω ≤ 9/4');
+				drawPath(svg, [[XM(md(11, 24)), Y(2)], [XM(md(11, 24)), Y(2.25)], [XM(md(12, 10)), Y(2.25)]], { class: 'lo fragment custom', 'data-fragment-index': 3 });
+				S('text', { x: XM(md(11, 24)) - 10, y: Y(2.11), 'text-anchor': 'end', class: 'lab fragment', 'data-fragment-index': 3, style: 'font-weight:700' }, svg, 'Nov 24: ω ≥ 9/4');
+				S('text', { x: 968, y: 180, 'text-anchor': 'middle', class: 'badge fragment zoom-in', 'data-fragment-index': 4 }, svg, 'ω = 9/4');
+				svg._base = base;
+			})();
+			ANIM.timeline = { enter(s) { replay($('#timeline')._base); } };
+
+			// ------------------------------------------------------------------ laser number line
+			(function buildLaser() {
+				const svg = $('#laserSvg'), X = v => 60 + (v - 2.2) / 0.2 * 880;
+				S('line', { x1: 60, y1: 110, x2: 940, y2: 110, stroke: '#94a3b8', 'stroke-width': 2 }, svg);
+				for (let k = 0; k <= 10; k++) {
+					const v = 2.2 + k * 0.02, x = X(v);
+					S('line', { x1: x, y1: 104, x2: x, y2: 116, stroke: '#94a3b8' }, svg);
+					S('text', { x, y: 140, 'text-anchor': 'middle', class: 'ax' }, svg, v.toFixed(2));
+				}
+				const bar = S('g', { class: 'fragment', 'data-fragment-index': 1 }, svg);
+				S('line', { x1: X(2.3078), x2: X(2.3078), y1: 60, y2: 150, stroke: '#c62828', 'stroke-width': 3, 'stroke-dasharray': '7 6' }, bar);
+				S('text', { x: X(2.3078) - 8, y: 172, 'text-anchor': 'end', class: 'lab', style: 'fill:#c62828;font-weight:700' }, bar, '2015 barrier: 2.3078');
+				S('circle', { id: 'lsDot', cx: X(2.3755), cy: 110, r: 10, fill: '#00897b', stroke: '#fff', 'stroke-width': 3 }, svg);
+				S('text', { id: 'lsLab', x: X(2.3755), y: 82, 'text-anchor': 'middle', class: 'lab', style: 'font-weight:700' }, svg, '1990: 2.3755');
+				const jump = S('g', {}, svg);
+				const arc = S('path', { d: `M ${X(2.3712)} 98 Q ${(X(2.3712) + X(2.25)) / 2} -10 ${X(2.25)} 98`, fill: 'none', stroke: '#7c3aed', 'stroke-width': 3, class: 'draw fragment custom', 'data-fragment-index': 2 }, jump);
+				arc.style.setProperty('--len', 760);
+				S('circle', { cx: X(2.25), cy: 110, r: 11, fill: '#7c3aed', stroke: '#fff', 'stroke-width': 3, class: 'fragment zoom-in', 'data-fragment-index': 2 }, jump);
+				S('text', { x: X(2.25), y: 175, 'text-anchor': 'middle', class: 'fragment', 'data-fragment-index': 2, style: 'font-size:20px;font-weight:800;fill:#7c3aed' }, jump, '2026: 9/4');
+			})();
+			ANIM.laser = {
+				async enter() {
+					const dot = $('#lsDot'), lab = $('#lsLab'), X = v => 60 + (v - 2.2) / 0.2 * 880;
+					const set = (v, yr) => { dot.setAttribute('cx', X(v)); lab.setAttribute('x', X(v)); lab.textContent = `${yr}: ${v.toFixed(4)}`; };
+					set(2.3755, 1990);
+					if (!await sleep(500)) return;
+					await tween(2800, t => set(2.3755 + (2.371177 - 2.3755) * t, Math.round(1990 + 36 * t)), linear);
+				}
+			};
+
+			// ------------------------------------------------------------------ C(4,4) grid
+			(function buildCGrid() {
+				const box = $('#cGrid'), a = 4;
+				H('div', { class: 'cg-h' }, box, '');
+				for (let j = 0; j < a; j++) H('div', { class: 'cg-h' }, box, `$\\oy{y_${j}}$`);
+				for (let i = 0; i < a; i++) {
+					H('div', { class: 'cg-h' }, box, `$\\gx{x_${i}}$`);
+					for (let j = 0; j < a; j++) H('div', { class: 'cg-c pop', style: `--d:${(i + j) * 160};--k:${i + j}` }, box, `$\\tz{z_${i + j}}$`);
+				}
+			})();
+
+			// ------------------------------------------------------------------ gamma slider
+			(function buildGamma() {
+				const root = $('#gammaUi');
+				root.innerHTML = `
+					<div class="gm-row"><span>γ = <b id="gmG">1.000</b></span>
+						<input type="range" id="gmR" min="1" max="1.5" step="0.001" value="1" aria-label="gamma">
+						<span>ω ≤ 3/γ = <b id="gmW">3.000</b></span></div>
+					<svg id="gmSvg" viewBox="0 0 1000 110" style="width:100%"></svg>
+					<div class="gm-presets">
+						<button data-g="1">γ = 1: trivial, ω ≤ 3</button>
+						<button data-g="1.3333333">γ = 4/3: ω ≤ 9/4</button>
+						<button data-g="1.5">γ = 3/2 would give ω = 2</button>
+					</div>`;
+				const svg = $('#gmSvg'), X = v => 50 + (v - 2) * 900;
+				S('line', { x1: 50, y1: 60, x2: 950, y2: 60, stroke: '#94a3b8', 'stroke-width': 2 }, svg);
+				[[2, '2'], [2.25, '9/4'], [2.5, '2.5'], [2.807, 'Strassen'], [3, '3']].forEach(([v, t]) => {
+					S('line', { x1: X(v), y1: 52, x2: X(v), y2: 68, stroke: '#94a3b8' }, svg);
+					S('text', { x: X(v), y: 94, 'text-anchor': 'middle', class: 'ax' }, svg, t);
+				});
+				const mk = S('g', { id: 'gmMk' }, svg);
+				S('path', { d: 'M -11 30 L 11 30 L 0 50 Z', fill: '#7c3aed' }, mk);
+				S('circle', { cx: 0, cy: 60, r: 8, fill: '#7c3aed', stroke: '#fff', 'stroke-width': 3 }, mk);
+				const r = $('#gmR');
+				r.addEventListener('input', () => setGamma(+r.value));
+				$$('.gm-presets button', root).forEach(b => b.addEventListener('click', () => {
+					const from = +r.value, to = +b.dataset.g;
+					tween(700, t => setGamma(from + (to - from) * t));
+				}));
+			})();
+			function setGamma(g) {
+				const X = v => 50 + (v - 2) * 900, w = 3 / g;
+				$('#gmR').value = g;
+				$('#gmG').textContent = g.toFixed(3);
+				$('#gmW').textContent = w.toFixed(3);
+				$('#gmMk').setAttribute('transform', `translate(${X(w)},0)`);
+			}
+			ANIM.gamma = { async enter() { setGamma(1); if (await sleep(500)) tween(1800, t => setGamma(1 + t / 3)); } };
+
+			// ------------------------------------------------------------------ tripling grid
+			(function buildTripling() {
+				const box = $('#tripGrid');
+				const blk = (j, k) => {
+					if (j <= 1) return 'blk-t';
+					if (j <= 4) return (k === 3 || k === 4) ? 'blk-o' : 'seam';
+					return k >= 5 ? 'blk-b' : 'seam';
+				};
+				H('div', { class: 'tg-h' }, box, '');
+				for (let k = 0; k < 8; k++) H('div', { class: 'tg-h' }, box, `$\\tz{z_${k}}$` + (k === 3 || k === 4 ? '<span class="w-tag">ε⁻¹</span>' : ''));
+				for (let j = 0; j < 7; j++) {
+					H('div', { class: 'tg-h' }, box, `$\\oy{y_${j}}$` + (j >= 2 && j <= 4 ? '<span class="w-tag">ε</span>' : ''));
+					for (let k = 0; k < 8; k++) {
+						const i = k - j;
+						if (i === 0 || i === 1) H('div', { class: `tg-c has pop ${blk(j, k)}`, style: `--d:${(j * 2 + i) * 70}` }, box, `$\\gx{x_${i}}$`);
+						else H('div', { class: 'tg-c' }, box, '');
+					}
+				}
+				// dashed cuts: after y1 and y4, after z2 and z4
+				const colX = c => 64 + 3 + c * 61, rowY = r => 40 + 3 + r * 51;
+				const W = 64 + 8 * 61, Ht = 40 + 7 * 51;
+				[2, 5].forEach(r => H('div', { class: 'cut h', style: `left:0;width:${W}px;top:${rowY(r) - 2.5}px` }, box));
+				[3, 5].forEach(c => H('div', { class: 'cut v', style: `top:0;height:${Ht}px;left:${colX(c) - 2.5}px` }, box));
+				box.style.width = W + 'px';
+				box.style.margin = '0 auto';
+			})();
+
+			// ------------------------------------------------------------------ concavity
+			(function buildConcave() {
+				const svg = $('#concaveSvg');
+				const F = [1, 2.6, 3.9, 4.9, 5.7, 6.35, 6.85, 7.25, 7.55];
+				const X = b => 70 + (b - 1) * 55, Y = f => 235 - f * 25;
+				S('line', { x1: 50, y1: 240, x2: 520, y2: 240, stroke: '#cbd5e1' }, svg);
+				S('text', { x: 70, y: 30, class: 'lab', style: 'font-weight:700' }, svg, 'F(a, b) as b grows');
+				const pts = F.map((f, i) => [X(i + 1), Y(f)]);
+				const curve = drawPath(svg, pts, { stroke: '#00897b', 'stroke-width': 3.5 });
+				curve.style.transitionDuration = '1.6s';
+				pts.forEach((p, i) => S('circle', { cx: p[0], cy: p[1], r: 6, fill: '#00897b', stroke: '#fff', 'stroke-width': 2, class: 'pop', style: `--d:${i * 170}` }, svg));
+				S('line', { x1: 50, y1: 380, x2: 520, y2: 380, stroke: '#cbd5e1' }, svg);
+				S('text', { x: 70, y: 272, class: 'lab', style: 'font-weight:700' }, svg, 'increments F(a, b+1) − F(a, b)');
+				for (let i = 0; i < F.length - 1; i++) {
+					const d = F[i + 1] - F[i], h = d * 55;
+					S('rect', { x: X(i + 1) + 8, y: 380 - h, width: 38, height: h, rx: 5, fill: '#e65100', class: 'pop', style: `--d:${900 + i * 140}` }, svg);
+				}
+				svg._base = [curve];
+			})();
+			ANIM.concave = { enter() { replay($('#concaveSvg')._base); } };
+
+			// ------------------------------------------------------------------ shared factor
+			(function buildShared() {
+				const svg = $('#sharedSvg');
+				const BY = [80, 200, 320], BX = 380, FX = 110, FY = 200;
+				const colors = ['#00897b', '#e65100', '#1565c0'];
+				const st = { links: [], copies: [], cross: [], chk: [], glab: [], t: 0, c2: false };
+				BY.forEach((y, h) => {
+					for (let g = 0; g < 3; g++) if (g !== h) st.cross.push(S('line', { x1: FX, y1: BY[g], x2: BX, y2: y, class: 'cross' }, svg));
+				});
+				BY.forEach((y, i) => st.links.push(S('line', { x1: FX, y1: FY, x2: BX, y2: y, class: 'link' }, svg)));
+				BY.forEach((y, i) => {
+					S('rect', { x: BX, y: y - 36, width: 130, height: 72, rx: 12, class: 'blk', stroke: colors[i] }, svg);
+					S('text', { x: BX + 65, y: y + 7, 'text-anchor': 'middle', class: 'lab', style: 'font-weight:700' }, svg, `block h = ${i + 1}`);
+					st.chk.push(S('text', { x: BX - 26, y: y + 8, 'text-anchor': 'middle', class: 'chk' }, svg, '✓'));
+				});
+				for (let i = 2; i >= 0; i--) {
+					const g = S('g', {}, svg);
+					S('circle', { cx: 0, cy: 0, r: 26, class: 'fnode', stroke: '#fff', 'stroke-width': 3 }, g);
+					S('text', { x: 0, y: 8, 'text-anchor': 'middle', class: 'fname' }, g, 'f');
+					st.copies[i] = g;
+					st.glab[i] = S('text', { x: FX - 40, y: BY[i] + 6, 'text-anchor': 'end', class: 'glab' }, svg, `g = ${i + 1}`);
+				}
+				st.bonus = S('text', { x: 270, y: 390, 'text-anchor': 'middle', class: 'glab', style: 'font-size:15px' }, svg, '+ a bonus dot product of length M');
+				st.set = t => {
+					st.t = t;
+					BY.forEach((y, i) => {
+						const cy = FY + (y - FY) * t;
+						st.copies[i].setAttribute('transform', `translate(${FX},${cy})`);
+						st.links[i].setAttribute('y1', cy);
+					});
+				};
+				st.set(0);
+				svg._st = st;
+			})();
+			ANIM.shared = {
+				enter() {
+					const st = $('#sharedSvg')._st;
+					st.set(0); st.c2 = false;
+					st.cross.forEach(c => c.classList.remove('show', 'gone'));
+					showAll(st.chk, 'show', false); showAll(st.glab, 'show', false); st.bonus.classList.remove('show');
+				},
+				async step(s, n) {
+					const st = $('#sharedSvg')._st;
+					if (n >= 1 && st.t < 1) { st.bonus.classList.add('show'); const t0 = st.t; await tween(900, t => st.set(t0 + (1 - t0) * t)); }
+					if (n < 1) { st.set(0); st.bonus.classList.remove('show'); }
+					if (n >= 2 && !st.c2) {
+						st.c2 = true;
+						showAll(st.glab, 'show', true);
+						st.cross.forEach(c => { c.classList.remove('gone'); c.classList.add('show'); });
+						if (!await sleep(1100)) return;
+						st.cross.forEach(c => c.classList.add('gone'));
+						showAll(st.chk, 'show', true);
+					}
+					if (n < 2 && st.c2) {
+						st.c2 = false;
+						st.cross.forEach(c => c.classList.remove('show', 'gone'));
+						showAll(st.chk, 'show', false); showAll(st.glab, 'show', false);
+					}
+				}
+			};
+
+			// ------------------------------------------------------------------ diagonal walk
+			const LAM = [0, 1];
+			for (let a = 1; a < 8; a++) LAM[a + 1] = LAM[a] * (3 * a + 1) / (3 * a - 1) * (3 * a + 2) / (3 * a);
+			(function buildDiag() {
+				const svg = $('#diagSvg'), N = 6;
+				const X = a => 70 + (a - 1) * 70, Y = b => 370 - (b - 1) * 66;
+				for (let a = 1; a <= N; a++) {
+					S('text', { x: X(a), y: 405, 'text-anchor': 'middle', class: 'ax' }, svg, a);
+					S('text', { x: 40, y: Y(a) + 5, 'text-anchor': 'middle', class: 'ax' }, svg, a);
+					for (let b = 1; b <= N; b++) S('circle', { cx: X(a), cy: Y(b), r: 4, class: 'gpt' }, svg);
+				}
+				S('text', { x: X(3.5), y: 428, 'text-anchor': 'middle', class: 'lab' }, svg, 'a: length of the first polynomial');
+				S('text', { x: 14, y: Y(3.5), 'text-anchor': 'middle', class: 'lab', transform: `rotate(-90 14 ${Y(3.5)})` }, svg, 'b: length of the second');
+				const pts = [[1, 1]];
+				for (let a = 1; a < N; a++) { pts.push([a, a + 1]); pts.push([a + 1, a + 1]); }
+				const st = { pts, facs: [] };
+				st.path = S('path', { class: 'walk', d: '' }, svg);
+				for (let k = 1; k < pts.length; k++) {
+					const [a0, b0] = pts[k - 1], [a1, b1] = pts[k];
+					const up = a1 === a0, a = a0;
+					const label = up ? `×${3 * a + 1}/${3 * a - 1}` : `×${3 * a + 2}/${3 * a}`;
+					const x = up ? X(a0) - 10 : (X(a0) + X(a1)) / 2, y = up ? (Y(b0) + Y(b1)) / 2 + 5 : Y(b1) + 24;
+					st.facs.push(S('text', { x, y, 'text-anchor': up ? 'end' : 'middle', class: 'fac' }, svg, label));
+				}
+				st.dot = S('circle', { r: 10, fill: '#7c3aed', stroke: '#fff', 'stroke-width': 3, cx: X(1), cy: Y(1) }, svg);
+				st.X = X; st.Y = Y;
+				const tab = $('#diagTab');
+				const cells = f => Array.from({ length: N }, (_, i) => `<td class="col" data-i="${i}">${f(i + 1)}</td>`).join('');
+				tab.innerHTML = `<tr><th>a</th>${cells(a => a)}</tr>` +
+					`<tr><th>Λ<sub>a</sub></th>${cells(a => LAM[a].toFixed(2))}</tr>` +
+					`<tr><th>a<sup>4/3</sup></th>${cells(a => Math.pow(a, 4 / 3).toFixed(2))}</tr>`;
+				svg._st = st;
+			})();
+			ANIM.diag = {
+				async enter() {
+					const st = $('#diagSvg')._st, col = i => $$(`#diagTab td[data-i="${i}"]`);
+					const P = p => [st.X(p[0]), st.Y(p[1])];
+					showAll(st.facs, 'show', false); showAll($$('#diagTab td.col'), 'show', false);
+					st.path.setAttribute('d', ''); st.dot.setAttribute('cx', st.X(1)); st.dot.setAttribute('cy', st.Y(1));
+					col(0).forEach(c => c.classList.add('show'));
+					const drawn = [P(st.pts[0])];
+					if (!await sleep(700)) return;
+					for (let k = 1; k < st.pts.length; k++) {
+						const A = P(st.pts[k - 1]), B = P(st.pts[k]);
+						st.facs[k - 1].classList.add('show');
+						const ok = await tween(520, t => {
+							const x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t;
+							st.dot.setAttribute('cx', x); st.dot.setAttribute('cy', y);
+							st.path.setAttribute('d', poly([...drawn, [x, y]]));
+						});
+						if (!ok) return;
+						drawn.push(B);
+						if (k % 2 === 0) col(k / 2).forEach(c => c.classList.add('show'));
+						if (!await sleep(180)) return;
+					}
+				}
+			};
+
+			// ------------------------------------------------------------------ rate curve
+			(function buildRate() {
+				const svg = $('#rateSvg');
+				const AMAX = 1e6, cum = new Float64Array(AMAX + 1);
+				for (let a = 2; a <= AMAX; a++) cum[a] = cum[a - 1] + Math.log1p(1 / (3 * (a - 1)));
+				const bound = a => 3 * Math.log(2 * a - 1) / (Math.log((3 * a - 1) / 2) + cum[a]);
+				const firstBelow = v => { let a = 2; while (bound(a) >= v) a++; return a; };
+				const X = a => 90 + (Math.log10(a) - Math.log10(2)) / (6 - Math.log10(2)) * 960;
+				const Y = v => 410 - (v - 2.2) / 0.65 * 370;
+				[2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8].forEach(v => {
+					S('line', { x1: 90, x2: 1050, y1: Y(v), y2: Y(v), class: 'grid' }, svg);
+					S('text', { x: 80, y: Y(v) + 5, 'text-anchor': 'end', class: 'ax' }, svg, v.toFixed(1));
+				});
+				[1, 2, 3, 4, 5, 6].forEach(e => S('text', { x: X(Math.pow(10, e)), y: 436, 'text-anchor': 'middle', class: 'ax' }, svg, '10' + '⁰¹²³⁴⁵⁶'[e]));
+				S('text', { x: 570, y: 462, 'text-anchor': 'middle', class: 'lab' }, svg, 'polynomial length a (number of coefficients), log scale');
+				[[Math.log2(7), 'Strassen 1969: 2.807'], [2.3713, 'Coppersmith–Winograd and all improvements up to 2026: ≈ 2.37'], [2.25, 'limit 9/4']].forEach(([v, t]) => {
+					S('line', { x1: 90, x2: 1050, y1: Y(v), y2: Y(v), class: 'ref' }, svg);
+					S('text', { x: 1046, y: Y(v) - 7, 'text-anchor': 'end', class: 'rlab' }, svg, t);
+				});
+				const as = [];
+				for (let k = 0; k <= 600; k++) { const a = Math.round(2 * Math.pow(5e5, k / 600)); if (!as.length || a > as[as.length - 1]) as.push(a); }
+				const pts = as.map(a => [X(a), Y(bound(a))]);
+				const cl = [0];
+				for (let i = 1; i < pts.length; i++) cl.push(cl[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+				const L = cl[cl.length - 1];
+				const path = S('path', { d: poly(pts), class: 'curve' }, svg);
+				path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+				const mk = S('circle', { r: 8, fill: '#00897b', stroke: '#fff', 'stroke-width': 3, cx: pts[0][0], cy: pts[0][1] }, svg);
+				const rd = S('text', { x: pts[0][0] + 14, y: pts[0][1] - 14, class: 'rd' }, svg, '');
+				const ms = [
+					[firstBelow(2.3755), 'beats Coppersmith–Winograd 1990'],
+					[firstBelow(2.371339), 'beats the 2024 record'],
+					[firstBelow(2.371177), 'beats the August 2026 record']
+				];
+				const mt = ms.map(([a, t], i) => {
+					const e = S('text', { x: 560, y: 120 + i * 28, class: 'mile' }, svg);
+					S('tspan', { class: 'k' }, e, `a = ${a}: `); S('tspan', {}, e, t);
+					return e;
+				});
+				svg._st = { as, pts, cl, L, path, mk, rd, ms, mt, bound };
+			})();
+			ANIM.rate = {
+				async enter() {
+					const st = $('#rateSvg')._st;
+					st.path.style.strokeDashoffset = st.L; showAll(st.mt, 'show', false);
+					if (!await sleep(400)) return;
+					await tween(5200, t => {
+						const i = Math.min(st.pts.length - 1, Math.round(t * (st.pts.length - 1)));
+						const a = st.as[i], [x, y] = st.pts[i];
+						st.path.style.strokeDashoffset = st.L - st.cl[i];
+						st.mk.setAttribute('cx', x); st.mk.setAttribute('cy', y);
+						st.rd.setAttribute('x', Math.min(x + 14, 900)); st.rd.setAttribute('y', y - 16);
+						st.rd.textContent = `a = ${a.toLocaleString('en-US')}: ${st.bound(a).toFixed(4)}`;
+						st.ms.forEach(([m], k) => { if (a >= m) st.mt[k].classList.add('show'); });
+					}, t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+				}
+			};
+
+			// ------------------------------------------------------------------ contradiction
+			(function buildContra() {
+				const svg = $('#contraSvg');
+				const Y = e => 380 - e / 2.2 * 330, SIG = 0.6;
+				S('line', { x1: 90, y1: 30, x2: 90, y2: 385, stroke: '#94a3b8', 'stroke-width': 2 }, svg);
+				rich(S('text', { x: 30, y: 210, 'text-anchor': 'middle', class: 'lab', transform: 'rotate(-90 30 210)' }, svg), 'cost per input bit: w^e (schematic)');
+				[0, 1, 2].forEach(e => S('text', { x: 80, y: Y(e) + 5, 'text-anchor': 'end', class: 'ax' }, svg, 'e = ' + e));
+				const forbid = S('rect', { x: 92, y: Y(SIG), width: 450, height: 380 - Y(SIG), class: 'forbid' }, svg);
+				S('line', { x1: 92, x2: 542, y1: Y(SIG), y2: Y(SIG), class: 'floor' }, svg);
+				rich(S('text', { x: 536, y: Y(SIG) - 10, 'text-anchor': 'end', class: 'lab', style: 'fill:#c62828;font-weight:700' }, svg), 'proven floor: w^σ');
+				S('text', { x: 536, y: Y(SIG) + 26, 'text-anchor': 'end', class: 'lab', style: 'fill:#c62828' }, svg, 'impossible');
+				const st = { Y, forbid, hops: [], E: [2, 1.45, 1.02, 0.72, 0.4] };
+				for (let k = 1; k < st.E.length; k++) st.hops.push(S('text', { x: 280, y: Y(st.E[k - 1] + (st.E[k] - st.E[k - 1]) * 0.7) + 5, 'text-anchor': 'end', class: 'hop' }, svg, `compress #${k}`));
+				st.mk = S('g', {}, svg);
+				S('circle', { cx: 0, cy: 0, r: 13, class: 'mk', stroke: '#fff', 'stroke-width': 3 }, st.mk);
+				st.lab = S('text', { x: 24, y: 6, class: 'mk-lab' }, st.mk, 'sorting network: w²');
+				st.contra = S('text', { x: 300, y: 360, 'text-anchor': 'middle', class: 'contra' }, svg, 'contradiction ⇒ ω ≥ 9/4');
+				st.set = e => st.mk.setAttribute('transform', `translate(300,${Y(e)})`);
+				st.set(2);
+				svg._st = st;
+			})();
+			ANIM.contra = {
+				enter() {
+					const st = $('#contraSvg')._st;
+					st.set(2); st.done = false; st.lab.textContent = 'sorting network: w²';
+					showAll(st.hops, 'show', false); st.contra.classList.remove('show'); st.forbid.classList.remove('flash');
+				},
+				async step(s, n) {
+					const st = $('#contraSvg')._st;
+					if (n >= 2 && !st.done) {
+						st.done = true;
+						for (let k = 1; k < st.E.length; k++) {
+							st.hops[k - 1].classList.add('show');
+							const a = st.E[k - 1], b = st.E[k];
+							if (!await tween(650, t => st.set(a + (b - a) * t))) return;
+							if (!await sleep(220)) return;
+						}
+						rich(st.lab, 'w^η, η < σ');
+						st.forbid.classList.add('flash');
+						st.contra.classList.add('show');
+					}
+					if (n < 2 && st.done) ANIM.contra.enter();
+				}
+			};
+
+			// ------------------------------------------------------------------ triangle -> tripod
+			(function buildTripod() {
+				const svg = $('#tripodSvg'), O = [250, 205], R = 150;
+				const ang = [210, 330, 90].map(d => d * Math.PI / 180);
+				const V = ang.map(t => [O[0] + R * Math.cos(t), O[1] - R * Math.sin(t)]);
+				const names = ['A', 'B', 'C'];
+				const st = { O, V, edges: [], lens: [], arms: [] };
+				st.fill = S('polygon', { points: V.map(p => p.join(',')).join(' '), fill: 'rgba(0,137,123,.08)' }, svg);
+				[[0, 1], [1, 2], [2, 0]].forEach(([i, j]) => {
+					st.edges.push({ i, j, el: S('path', { class: 'tp-edge', stroke: '#00897b' }, svg) });
+					const m = [(V[i][0] + V[j][0]) / 2, (V[i][1] + V[j][1]) / 2];
+					const out = [m[0] - O[0], m[1] - O[1]], d = Math.hypot(...out);
+					st.lens.push(S('text', { x: m[0] + out[0] / d * 26, y: m[1] + out[1] / d * 26 + 8, 'text-anchor': 'middle', class: 'tp-len' }, svg, '2'));
+				});
+				V.forEach((p, i) => {
+					const mid = [(p[0] + O[0]) / 2, (p[1] + O[1]) / 2];
+					st.arms.push(S('text', { x: mid[0] + (i === 2 ? 18 : 0), y: mid[1] + (i === 2 ? 0 : -14), 'text-anchor': 'middle', class: 'tp-len', style: 'opacity:0' }, svg, '1'));
+				});
+				st.center = S('circle', { cx: O[0], cy: O[1], r: 0, fill: '#e65100' }, svg);
+				V.forEach((p, i) => {
+					S('circle', { cx: p[0], cy: p[1], r: 10, class: 'tp-v' }, svg);
+					const dx = p[0] - O[0], dy = p[1] - O[1], d = Math.hypot(dx, dy);
+					S('text', { x: p[0] + dx / d * 30, y: p[1] + dy / d * 30 + 9, 'text-anchor': 'middle', class: 'tp-name' }, svg, names[i]);
+				});
+				const mix = (c1, c2, t) => '#' + [0, 2, 4].map(k => Math.round(parseInt(c1.substr(k + 1, 2), 16) * (1 - t) + parseInt(c2.substr(k + 1, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+				st.set = t => {
+					st.t = t;
+					st.edges.forEach(({ i, j, el }) => {
+						const m = [(V[i][0] + V[j][0]) / 2, (V[i][1] + V[j][1]) / 2];
+						const c = [m[0] + (O[0] - m[0]) * t, m[1] + (O[1] - m[1]) * t];
+						el.setAttribute('d', poly([V[i], c, V[j]]));
+						el.setAttribute('stroke', mix('#00897b', '#e65100', t));
+					});
+					st.fill.setAttribute('opacity', 1 - t);
+					st.lens.forEach(e => e.style.opacity = 1 - t);
+					st.arms.forEach(e => e.style.opacity = t);
+					st.center.setAttribute('r', 7 * t);
+				};
+				st.cap = [
+					'<b>Euclidean plane:</b> a label shared by three points costs half the perimeter.<br>Perimeter 6, label 3: ratio 6/3 = 2, only the trivial ω ≥ 2.',
+					'<b>Tripod with unit arms:</b> distances between the ends (along the tripod) are 2.<br>Perimeter 6, label 8/3: ratio 6/(8/3) = <b>9/4</b>.'
+				];
+				st.set(0);
+				svg._st = st;
+			})();
+			ANIM.tripod = {
+				enter() { const st = $('#tripodSvg')._st; st.set(0); $('#tripodCap').innerHTML = st.cap[0]; },
+				async step(s, n) {
+					const st = $('#tripodSvg')._st;
+					if (n >= 1 && st.t < 1) { $('#tripodCap').innerHTML = st.cap[1]; const t0 = st.t; await tween(1400, t => st.set(t0 + (1 - t0) * t)); }
+					if (n < 1 && st.t > 0) { $('#tripodCap').innerHTML = st.cap[0]; const t0 = st.t; await tween(900, t => st.set(t0 * (1 - t))); }
+				}
+			};
+
+			// ------------------------------------------------------------------ F2 counter
+			ANIM.f2 = {
+				enter() { this.v = null; },
+				step(s, n) {
+					const v = [20, 21, 21, 22, 23][Math.min(n, 4)];
+					const num = $('#f2num'), bar = $('#f2bar'), badge = $('#f2badge');
+					if (v !== this.v) { num.textContent = v; num.classList.remove('bump'); void num.offsetWidth; num.classList.add('bump'); }
+					this.v = v;
+					bar.style.width = ((v - 18) / 5 * 100) + '%';
+					const opt = v === 23;
+					num.classList.toggle('opt', opt); bar.classList.toggle('opt', opt); badge.classList.toggle('show', opt);
+				}
+			};
+
+			// lengths for static <line class="draw">
+			$$('line.draw').forEach(l => {
+				const L = Math.hypot(l.x2.baseVal.value - l.x1.baseVal.value, l.y2.baseVal.value - l.y1.baseVal.value);
+				l.style.setProperty('--len', Math.ceil(L) + 2);
+			});
+
+			// ------------------------------------------------------------------ reveal wiring
+			function steps() { const f = Reveal.getIndices().f; return typeof f === 'number' ? f + 1 : 0; }
+			function sync(slide) {
+				if (!slide) return;
+				const n = steps();
+				for (let k = 1; k <= 12; k++) slide.classList.toggle('s' + k, k <= n);
+				const a = ANIM[slide.dataset.anim];
+				if (a && a.step) a.step(slide, n);
+			}
+			function enter(slide) {
+				token++;
+				const a = ANIM[slide && slide.dataset.anim];
+				if (a && a.enter) a.enter(slide);
+				sync(slide);
+			}
+
+			Reveal.initialize({
+				hash: true,
+				hashOneBasedIndex: true,
+				width: 1280,
+				height: 720,
+				margin: 0.05,
+				minScale: 0.2,
+				maxScale: 2.0,
+				center: true,
+				slideNumber: 'c/t',
+				transition: 'slide',
+				backgroundTransition: 'fade',
+				katex: {
+					throwOnError: false,
+					macros: {
+						'\\gx': '{\\color{##2e7d32}{#1}}',
+						'\\oy': '{\\color{##e65100}{#1}}',
+						'\\tz': '{\\color{##00897b}{#1}}'
+					}
+				},
+				plugins: [RevealNotes, RevealMath.KaTeX]
+			});
+			Reveal.on('ready', e => enter(e.currentSlide));
+			Reveal.on('slidechanged', e => enter(e.currentSlide));
+			Reveal.on('fragmentshown', () => sync(Reveal.getCurrentSlide()));
+			Reveal.on('fragmenthidden', () => sync(Reveal.getCurrentSlide()));
+		})();
+		</script>
+	</body>
+</html>
