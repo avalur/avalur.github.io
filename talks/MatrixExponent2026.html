@@ -826,7 +826,7 @@
 						<h2><span class="warn">!</span> Lower bound: strongly supported, not yet reviewed</h2>
 						<ul class="small">
 							<li class="fragment">111 pages, relying on two companion papers posted the same day. No independent expert review yet.</li>
-							<li class="fragment"><a href="https://github.com/openai/math/blob/main/lean/docs/379.md">Lean formalization</a> claimed: exponent $9/4$ over every field for division-free circuits, plus divisions don't change the exponent. The bound $\lceil n^{9/4}/2\rceil$ for each $n$ is not formalized. Do the definitions match what we mean? No independent rerun seen yet.</li>
+							<li class="fragment"><a href="https://github.com/openai/math/blob/main/lean/docs/379.md">Lean formalization</a> claimed: exponent $9/4$ over every field for division-free circuits, plus divisions don't change the exponent. Lean checks the exponent $9/4$, not the bound $\lceil n^{9/4}/2\rceil$ for each concrete $n$. It checks the statement as written: someone still has to confirm the definitions mean what we mean. Nobody outside OpenAI has rerun the check yet.</li>
 							<li class="fragment">The repository calls its manuscripts "raw research data"; in October it <a href="https://github.com/openai/math/blob/main/history.md">withdrew</a> three algebraic geometry papers over a sign error.</li>
 							<li class="fragment">Contradicts v1 of <a href="https://arxiv.org/abs/2610.13971">Zhi-Wei Sun's preprint</a>: for $n = 2^8$ it claims border rank $\le 2^{17}$, the new lower bound is $2^{18}$. One of them is wrong.</li>
 						</ul>
